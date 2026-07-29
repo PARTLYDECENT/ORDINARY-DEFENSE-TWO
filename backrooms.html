@@ -240,14 +240,18 @@
             <button id="btn-flashlight-toggle" class="px-3 py-1.5 rounded bg-yellow-600/30 hover:bg-yellow-600/50 border border-yellow-500/40 text-yellow-200 text-xs font-bold transition-all">
                 🔦 TOGGLE BEAM
             </button>
+            <button id="btn-weapon-toggle" class="px-3 py-1.5 rounded bg-red-800/40 hover:bg-red-700/60 border border-red-500/50 text-red-200 text-xs font-bold transition-all">
+                🔻 WEAPON: FLASH [1/2]
+            </button>
 
             <div class="text-[10px] text-gray-400 border-t border-yellow-500/20 pt-2 mt-1">
                 <span class="block text-yellow-500 font-bold mb-1">FPS CONTROLS</span>
                 WASD: Move around<br>
                 Shift: Sprint (Fast)<br>
+                1 / 2: Crowbar / Flashlight<br>
+                Left-Click: Swing / Grab<br>
                 F: Toggle Flashlight<br>
-                E / Left-Click: GRAB item<br>
-                Click screen to LOCK pointer & steer camera
+                Click to lock camera
             </div>
         </div>
 
@@ -267,7 +271,7 @@
                     <li>Find <strong class="text-white">8 lost research VHS tapes</strong> (glowing red) scattered across all zones.</li>
                     <li>Gather <strong class="text-emerald-400">Batteries</strong> (glowing green) to fuel your flashlight.</li>
                     <li>Drink <strong class="text-cyan-400">Almond Water</strong> & eat <strong class="text-orange-400">Food Rations</strong> to survive.</li>
-                    <li>Watch your <strong class="text-white">Hazel Grabber Arm</strong> react, bob, and shake depending on your fear and movement. Click or press [E] to grab!</li>
+                    <li>Watch your <strong class="text-yellow-400">Evolved ASYNC Hazmat Arm & Flashlight</strong> react to camera inertia sway. Click, press [E], or walk near items to pick them up instantly!</li>
                     <li>Locate the glowing <strong class="text-red-500">Exit Rift portal</strong> that opens inside the Pipe Biome once all tapes are collected.</li>
                 </ul>
 
@@ -544,6 +548,57 @@
                 } catch (err) {}
             }
 
+            playCrowbarSwing() {
+                if (!this.isActive || !playAudio) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(80, now + 0.18);
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(450, now);
+
+                    gain.gain.setValueAtTime(0.35, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+
+                    osc.connect(filter).connect(gain).connect(this.masterVolume);
+                    osc.start();
+                    osc.stop(now + 0.22);
+                } catch (e) {}
+            }
+
+            playCrowbarHit() {
+                if (!this.isActive || !playAudio) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc1 = this.ctx.createOscillator();
+                    const osc2 = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc1.type = 'triangle';
+                    osc1.frequency.setValueAtTime(440, now);
+                    osc1.frequency.exponentialRampToValueAtTime(120, now + 0.15);
+
+                    osc2.type = 'square';
+                    osc2.frequency.setValueAtTime(880, now);
+                    osc2.frequency.exponentialRampToValueAtTime(220, now + 0.12);
+
+                    gain.gain.setValueAtTime(0.5, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+
+                    osc1.connect(gain);
+                    osc2.connect(gain);
+                    gain.connect(this.masterVolume);
+
+                    osc1.start(); osc2.start();
+                    osc1.stop(now + 0.25); osc2.stop(now + 0.25);
+                } catch (e) {}
+            }
+
             startHeartbeatLoop() {
                 // Generates dynamic low-end heartbeat pulses based on threat distance
                 const pulse = () => {
@@ -600,22 +655,25 @@
             canvas.height = 512;
             const ctx = canvas.getContext('2d');
             
-            ctx.fillStyle = '#dbcca0';
+            // Base mono-yellow wallpaper tone
+            ctx.fillStyle = '#dbca99';
             ctx.fillRect(0, 0, 512, 512);
 
-            ctx.strokeStyle = '#c5b487';
-            ctx.lineWidth = 4;
-            for (let i = 0; i < 512; i += 16) {
+            // Vertical wallpaper panel seams
+            ctx.strokeStyle = '#a49265';
+            ctx.lineWidth = 3;
+            for (let i = 0; i < 512; i += 128) {
                 ctx.beginPath();
                 ctx.moveTo(i, 0);
                 ctx.lineTo(i, 512);
                 ctx.stroke();
             }
 
-            ctx.strokeStyle = '#dfd2af';
-            ctx.lineWidth = 1;
-            for (let x = 0; x < 512; x += 32) {
-                for (let y = 0; y < 512; y += 32) {
+            // Elegant Backrooms floral diamond pattern lattice
+            ctx.strokeStyle = '#c4b182';
+            ctx.lineWidth = 2.5;
+            for (let x = 0; x <= 512; x += 32) {
+                for (let y = 0; y <= 512; y += 32) {
                     ctx.beginPath();
                     ctx.moveTo(x + 16, y);
                     ctx.lineTo(x + 32, y + 16);
@@ -623,17 +681,23 @@
                     ctx.lineTo(x, y + 16);
                     ctx.closePath();
                     ctx.stroke();
+
+                    // Inner diamond motif accent
+                    ctx.fillStyle = 'rgba(150, 130, 90, 0.22)';
+                    ctx.beginPath();
+                    ctx.arc(x + 16, y + 16, 4, 0, Math.PI * 2);
+                    ctx.fill();
                 }
             }
 
-            ctx.fillStyle = 'rgba(84, 73, 50, 0.25)';
-            for (let i = 0; i < 30; i++) {
+            // Damp water stains dripping from ceiling and corners
+            for (let i = 0; i < 15; i++) {
                 const x = Math.random() * 512;
                 const y = Math.random() * 512;
-                const radius = Math.random() * 45 + 10;
-                const gradient = ctx.createRadialGradient(x, y, 1, x, y, radius);
-                gradient.addColorStop(0, 'rgba(64, 53, 30, 0.35)');
-                gradient.addColorStop(0.5, 'rgba(84, 73, 50, 0.15)');
+                const radius = Math.random() * 55 + 15;
+                const gradient = ctx.createRadialGradient(x, y, 2, x, y, radius);
+                gradient.addColorStop(0, 'rgba(75, 60, 35, 0.45)');
+                gradient.addColorStop(0.6, 'rgba(100, 85, 50, 0.20)');
                 gradient.addColorStop(1, 'transparent');
                 ctx.fillStyle = gradient;
                 ctx.beginPath();
@@ -641,10 +705,17 @@
                 ctx.fill();
             }
 
+            // Wallpaper torn corner accent detailing
+            ctx.fillStyle = '#bfae7e';
+            ctx.beginPath();
+            ctx.moveTo(128, 40); ctx.lineTo(145, 90); ctx.lineTo(110, 75); ctx.closePath();
+            ctx.fill();
+
+            // Paper grain texture noise
             const imgData = ctx.getImageData(0, 0, 512, 512);
             const data = imgData.data;
             for (let i = 0; i < data.length; i += 4) {
-                const noise = (Math.random() - 0.5) * 12;
+                const noise = (Math.random() - 0.5) * 14;
                 data[i] = Math.max(0, Math.min(255, data[i] + noise));
                 data[i+1] = Math.max(0, Math.min(255, data[i+1] + noise));
                 data[i+2] = Math.max(0, Math.min(255, data[i+2] + noise));
@@ -655,6 +726,33 @@
             tex.wrapS = THREE.RepeatWrapping;
             tex.wrapT = THREE.RepeatWrapping;
             tex.repeat.set(1, 1);
+            return tex;
+        }
+
+        function generateWallpaperNormalMap() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'rgb(128, 128, 255)'; // Neutral normal
+            ctx.fillRect(0, 0, 256, 256);
+
+            ctx.strokeStyle = 'rgb(180, 100, 255)';
+            ctx.lineWidth = 3;
+            for (let x = 0; x <= 256; x += 16) {
+                for (let y = 0; y <= 256; y += 16) {
+                    ctx.beginPath();
+                    ctx.moveTo(x + 8, y);
+                    ctx.lineTo(x + 16, y + 8);
+                    ctx.lineTo(x + 8, y + 16);
+                    ctx.lineTo(x, y + 8);
+                    ctx.closePath();
+                    ctx.stroke();
+                }
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
             return tex;
         }
 
@@ -747,13 +845,34 @@
             ctx.fillStyle = '#4a4d4c'; // Sterile industrial concrete grey
             ctx.fillRect(0, 0, 512, 512);
 
-            // Large visual stains
-            for (let i = 0; i < 8; i++) {
+            // Concrete panel block grid seams
+            ctx.strokeStyle = '#2b2d2c';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(0, 0, 512, 256);
+            ctx.strokeRect(0, 256, 512, 256);
+
+            // Bottom industrial hazard caution stripe band
+            ctx.fillStyle = '#d49b25';
+            ctx.fillRect(0, 430, 512, 82);
+
+            ctx.fillStyle = '#1e201f';
+            for (let x = -50; x < 600; x += 40) {
+                ctx.beginPath();
+                ctx.moveTo(x, 430);
+                ctx.lineTo(x + 20, 430);
+                ctx.lineTo(x - 10, 512);
+                ctx.lineTo(x - 30, 512);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Large visual damp water streaks
+            for (let i = 0; i < 10; i++) {
                 const x = Math.random() * 512;
-                const y = Math.random() * 512;
-                const radius = Math.random() * 80 + 30;
-                const grad = ctx.createRadialGradient(x, y, 10, x, y, radius);
-                grad.addColorStop(0, 'rgba(25, 25, 25, 0.45)');
+                const y = Math.random() * 350;
+                const radius = Math.random() * 70 + 20;
+                const grad = ctx.createRadialGradient(x, y, 5, x, y, radius);
+                grad.addColorStop(0, 'rgba(20, 22, 21, 0.6)');
                 grad.addColorStop(1, 'transparent');
                 ctx.fillStyle = grad;
                 ctx.beginPath();
@@ -762,16 +881,16 @@
             }
 
             // Concrete expansion cracks
-            ctx.strokeStyle = '#1e201f';
-            ctx.lineWidth = 2.5;
-            for (let i = 0; i < 3; i++) {
+            ctx.strokeStyle = '#1a1b1b';
+            ctx.lineWidth = 2.0;
+            for (let i = 0; i < 4; i++) {
                 ctx.beginPath();
                 let curX = Math.random() * 512;
                 let curY = 0;
                 ctx.moveTo(curX, curY);
-                while (curY < 512) {
-                    curX += (Math.random() - 0.5) * 35;
-                    curY += Math.random() * 80 + 20;
+                while (curY < 420) {
+                    curX += (Math.random() - 0.5) * 30;
+                    curY += Math.random() * 70 + 20;
                     ctx.lineTo(curX, curY);
                 }
                 ctx.stroke();
@@ -781,13 +900,31 @@
             const imgData = ctx.getImageData(0, 0, 512, 512);
             const data = imgData.data;
             for (let i = 0; i < data.length; i += 4) {
-                const noise = (Math.random() - 0.5) * 16;
+                const noise = (Math.random() - 0.5) * 18;
                 data[i] = Math.max(0, Math.min(255, data[i] + noise));
                 data[i+1] = Math.max(0, Math.min(255, data[i+1] + noise));
                 data[i+2] = Math.max(0, Math.min(255, data[i+2] + noise));
             }
             ctx.putImageData(imgData, 0, 0);
 
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function generateConcreteNormalMap() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'rgb(128, 128, 255)';
+            ctx.fillRect(0, 0, 256, 256);
+
+            ctx.fillStyle = 'rgb(160, 100, 240)';
+            for (let i = 0; i < 300; i++) {
+                ctx.fillRect(Math.random() * 256, Math.random() * 256, Math.random() * 4 + 1, Math.random() * 4 + 1);
+            }
             const tex = new THREE.CanvasTexture(canvas);
             tex.wrapS = THREE.RepeatWrapping;
             tex.wrapT = THREE.RepeatWrapping;
@@ -835,14 +972,19 @@
             ctx.fillStyle = '#3a2318'; // Corroded dark iron oxide
             ctx.fillRect(0, 0, 512, 512);
 
-            // Bright heavy rust bubbles splotches
-            for (let i = 0; i < 20; i++) {
+            // Steel plate seam borders
+            ctx.strokeStyle = '#1e110a';
+            ctx.lineWidth = 5;
+            ctx.strokeRect(4, 4, 504, 504);
+
+            // Bright heavy rust splotches
+            for (let i = 0; i < 24; i++) {
                 const x = Math.random() * 512;
                 const y = Math.random() * 512;
-                const radius = Math.random() * 60 + 15;
-                const grad = ctx.createRadialGradient(x, y, 1, x, y, radius);
-                grad.addColorStop(0, '#803c14'); // Corrosive bright red-orange rust
-                grad.addColorStop(0.6, '#522b13');
+                const radius = Math.random() * 65 + 15;
+                const grad = ctx.createRadialGradient(x, y, 2, x, y, radius);
+                grad.addColorStop(0, '#9e4619'); // Corrosive bright red-orange rust
+                grad.addColorStop(0.5, '#612c12');
                 grad.addColorStop(1, 'transparent');
                 ctx.fillStyle = grad;
                 ctx.beginPath();
@@ -852,10 +994,10 @@
 
             // Metal panel rivets details
             ctx.fillStyle = '#1c100a';
-            for (let y = 30; y < 512; y += 120) {
-                for (let x = 30; x < 512; x += 120) {
+            for (let y = 20; y < 512; y += 80) {
+                for (let x = 20; x < 512; x += 80) {
                     ctx.beginPath();
-                    ctx.arc(x, y, 6, 0, Math.PI * 2);
+                    ctx.arc(x, y, 5, 0, Math.PI * 2);
                     ctx.fill();
                 }
             }
@@ -866,11 +1008,33 @@
             for (let i = 0; i < data.length; i += 4) {
                 const noise = (Math.random() - 0.5) * 35;
                 data[i] = Math.max(0, Math.min(255, data[i] + noise));
-                data[i+1] = Math.max(0, Math.min(255, data[i+1] + noise * 0.7)); // keep red tint higher
+                data[i+1] = Math.max(0, Math.min(255, data[i+1] + noise * 0.7));
                 data[i+2] = Math.max(0, Math.min(255, data[i+2] + noise * 0.4));
             }
             ctx.putImageData(imgData, 0, 0);
 
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function generateRustNormalMap() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'rgb(128, 128, 255)';
+            ctx.fillRect(0, 0, 256, 256);
+
+            ctx.fillStyle = 'rgb(200, 80, 220)';
+            for (let y = 10; y < 256; y += 40) {
+                for (let x = 10; x < 256; x += 40) {
+                    ctx.beginPath();
+                    ctx.arc(x, y, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
             const tex = new THREE.CanvasTexture(canvas);
             tex.wrapS = THREE.RepeatWrapping;
             tex.wrapT = THREE.RepeatWrapping;
@@ -1000,7 +1164,14 @@
         // Load procedural textures to standard materials
         // 1. Biome 0 - Classic Level 0
         const wallTexture0 = generateWallpaperTexture();
-        const wallMaterial0 = new THREE.MeshStandardMaterial({ map: wallTexture0, roughness: 0.85, metalness: 0.01 });
+        const wallNormal0 = generateWallpaperNormalMap();
+        const wallMaterial0 = new THREE.MeshStandardMaterial({ 
+            map: wallTexture0, 
+            normalMap: wallNormal0,
+            normalScale: new THREE.Vector2(0.4, 0.4),
+            roughness: 0.85, 
+            metalness: 0.01 
+        });
         const textureLoader = new THREE.TextureLoader();
         const carpetTexture = textureLoader.load('assets/images/tile1.jpeg');
         carpetTexture.wrapS = THREE.RepeatWrapping;
@@ -1011,14 +1182,28 @@
 
         // 2. Biome 1 - Level 1 Industrial Concrete
         const wallTexture1 = generateConcreteWallTexture();
-        const wallMaterial1 = new THREE.MeshStandardMaterial({ map: wallTexture1, roughness: 0.9, metalness: 0.05 });
+        const wallNormal1 = generateConcreteNormalMap();
+        const wallMaterial1 = new THREE.MeshStandardMaterial({ 
+            map: wallTexture1, 
+            normalMap: wallNormal1,
+            normalScale: new THREE.Vector2(0.5, 0.5),
+            roughness: 0.88, 
+            metalness: 0.05 
+        });
         const concreteFloorTex = generateWetConcreteFloorTexture();
         const concreteFloorMat = new THREE.MeshStandardMaterial({ map: concreteFloorTex, roughness: 0.6, metalness: 0.1 });
         const ceilingMaterial1 = new THREE.MeshStandardMaterial({ color: '#333534', roughness: 0.85 });
 
         // 3. Biome 2 - Level 2 Rusted Pipe Nightmare
         const wallTexture2 = generateRustWallTexture();
-        const wallMaterial2 = new THREE.MeshStandardMaterial({ map: wallTexture2, roughness: 0.8, metalness: 0.15 });
+        const wallNormal2 = generateRustNormalMap();
+        const wallMaterial2 = new THREE.MeshStandardMaterial({ 
+            map: wallTexture2, 
+            normalMap: wallNormal2,
+            normalScale: new THREE.Vector2(0.6, 0.6),
+            roughness: 0.75, 
+            metalness: 0.25 
+        });
         const rustFloorTex = generateRustFloorTexture();
         const rustFloorMat = new THREE.MeshStandardMaterial({ map: rustFloorTex, roughness: 0.45, metalness: 0.4 });
         const ceilingMaterial2 = new THREE.MeshStandardMaterial({ color: '#211510', roughness: 0.9 });
@@ -1248,7 +1433,7 @@
                     mesh: tapeGroup,
                     gridX: cell.x,
                     gridZ: cell.z,
-                    radius: 1.5, // pickup reach
+                    radius: 3.5, // pickup reach
                     light: labelLight
                 });
             }
@@ -1286,7 +1471,7 @@
                     mesh: battGroup,
                     gridX: cell.x,
                     gridZ: cell.z,
-                    radius: 1.5
+                    radius: 3.5
                 });
             }
 
@@ -1323,7 +1508,7 @@
                     mesh: waterGroup,
                     gridX: cell.x,
                     gridZ: cell.z,
-                    radius: 1.5
+                    radius: 3.5
                 });
             }
 
@@ -1359,7 +1544,7 @@
                     mesh: foodGroup,
                     gridX: cell.x,
                     gridZ: cell.z,
-                    radius: 1.5
+                    radius: 3.5
                 });
             }
         }
@@ -1451,122 +1636,325 @@
         }
 
         // ====================================================================
-        // PROMINENT RETRO 3D GRABBER HAND (VIEWMODEL SPACE)
+        // EVOLVED PROMINENT 3D FPS HAND, ARM & HELDFLASHLIGHT VIEWMODEL
         // ====================================================================
         const handGroup = new THREE.Group();
         
-        // Sleeve (ASYNC Hazmat Yellow cylinder)
-        const sleeveGeo = new THREE.CylinderGeometry(0.12, 0.15, 0.5, 8);
+        // 1. Sleeve (ASYNC Hazmat Yellow Suit Arm with Fabric Texture Folds)
+        const sleeveMat = new THREE.MeshStandardMaterial({ color: '#d89928', roughness: 0.65, metalness: 0.05 });
+        const sleeveGeo = new THREE.CylinderGeometry(0.13, 0.16, 0.55, 12);
         sleeveGeo.rotateX(Math.PI / 2);
-        const sleeveMat = new THREE.MeshStandardMaterial({ color: '#d89b2c', roughness: 0.7, metalness: 0.05 });
         const sleeveMesh = new THREE.Mesh(sleeveGeo, sleeveMat);
-        sleeveMesh.position.set(0, 0, 0.25);
+        sleeveMesh.position.set(0.04, -0.05, 0.28);
         handGroup.add(sleeveMesh);
 
-        // Palm (Dark gray rubber glove)
-        const gloveMat = new THREE.MeshStandardMaterial({ color: '#1c1e1d', roughness: 0.9, metalness: 0.01 });
-        const palmGeo = new THREE.BoxGeometry(0.18, 0.07, 0.2);
+        // Sleeve cuff ring accent
+        const cuffGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.04, 12);
+        cuffGeo.rotateX(Math.PI / 2);
+        const cuffMat = new THREE.MeshStandardMaterial({ color: '#1a1815', roughness: 0.8 });
+        const cuffMesh = new THREE.Mesh(cuffGeo, cuffMat);
+        cuffMesh.position.set(0.04, -0.05, 0.04);
+        handGroup.add(cuffMesh);
+
+        // ASYNC Insignia Badge on Forearm
+        const badgeGeo = new THREE.BoxGeometry(0.08, 0.04, 0.01);
+        const badgeMat = new THREE.MeshBasicMaterial({ color: '#ffcc00' });
+        const badgeMesh = new THREE.Mesh(badgeGeo, badgeMat);
+        badgeMesh.position.set(0.16, -0.01, 0.22);
+        badgeMesh.rotation.y = Math.PI / 2;
+        handGroup.add(badgeMesh);
+
+        // 2. Tactical Rubberized Glove Palm & Knuckle Armor
+        const gloveMat = new THREE.MeshStandardMaterial({ color: '#1c1e1d', roughness: 0.75, metalness: 0.1 });
+        const armorMat = new THREE.MeshStandardMaterial({ color: '#2a2c2b', roughness: 0.4, metalness: 0.4 });
+        
+        const palmGeo = new THREE.BoxGeometry(0.16, 0.08, 0.18);
         const palmMesh = new THREE.Mesh(palmGeo, gloveMat);
-        palmMesh.position.set(0, 0, -0.05);
+        palmMesh.position.set(0.01, -0.04, -0.06);
         handGroup.add(palmMesh);
 
-        // Fingers (Segmented, Prominent, and Chunky)
+        // Knuckle Armor Shield
+        const knuckleShieldGeo = new THREE.BoxGeometry(0.15, 0.03, 0.07);
+        const knuckleShield = new THREE.Mesh(knuckleShieldGeo, armorMat);
+        knuckleShield.position.set(0.01, 0.01, -0.08);
+        handGroup.add(knuckleShield);
+
+        // 3. Heavy Tactical Flashlight Model (Body, Knurled Grip, Bezel, Lens)
+        const flashBodyMat = new THREE.MeshStandardMaterial({ color: '#25282a', roughness: 0.3, metalness: 0.85 });
+        const flashBezelMat = new THREE.MeshStandardMaterial({ color: '#141517', roughness: 0.2, metalness: 0.95 });
+        const flashLensMat = new THREE.MeshBasicMaterial({ color: '#ffffaa' });
+
+        const flashlightGroup = new THREE.Group();
+        
+        // Handle Cylinder
+        const flashHandleGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.34, 12);
+        flashHandleGeo.rotateX(Math.PI / 2);
+        const flashHandle = new THREE.Mesh(flashHandleGeo, flashBodyMat);
+        flashlightGroup.add(flashHandle);
+
+        // Knurled Rubber Grip Band
+        const flashGripGeo = new THREE.CylinderGeometry(0.037, 0.037, 0.16, 12);
+        flashGripGeo.rotateX(Math.PI / 2);
+        const flashGrip = new THREE.Mesh(flashGripGeo, gloveMat);
+        flashGrip.position.set(0, 0, 0.02);
+        flashlightGroup.add(flashGrip);
+
+        // Bezel Head
+        const flashHeadGeo = new THREE.CylinderGeometry(0.056, 0.039, 0.11, 12);
+        flashHeadGeo.rotateX(Math.PI / 2);
+        const flashHead = new THREE.Mesh(flashHeadGeo, flashBezelMat);
+        flashHead.position.set(0, 0, -0.20);
+        flashlightGroup.add(flashHead);
+
+        // Glowing Lens Disc
+        const flashLensGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.01, 12);
+        flashLensGeo.rotateX(Math.PI / 2);
+        const flashLens = new THREE.Mesh(flashLensGeo, flashLensMat);
+        flashLens.position.set(0, 0, -0.256);
+        flashlightGroup.add(flashLens);
+
+        // Position Flashlight squarely inside glove grip
+        flashlightGroup.position.set(0.0, -0.04, -0.10);
+        flashlightGroup.rotation.set(0.05, -0.03, 0.0);
+        handGroup.add(flashlightGroup);
+
+        // 4. Articulated 5-Digit Hand Gripping Handle
         const fingersList = [];
-        const fingerMat = gloveMat;
-        const fingerSegmentGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.08, 6);
+        const fingerSegmentGeo = new THREE.CylinderGeometry(0.019, 0.019, 0.06, 8);
         fingerSegmentGeo.rotateX(Math.PI / 2);
 
-        // Define 4 finger bases (Index, Middle, Pinky, Thumb)
-        const fingerBases = [
-            { x: -0.06, y: 0.02, z: -0.15, rotY: 0.1 },  // Index
-            { x: -0.01, y: 0.02, z: -0.16, rotY: 0.0 },  // Middle
-            { x: 0.04, y: 0.02, z: -0.15, rotY: -0.1 },  // Pinky
-            { x: 0.07, y: -0.01, z: -0.08, rotY: -0.65 }  // Thumb
+        // Define 5 finger joints wrapped around flashlight/crowbar body
+        const fingerConfigs = [
+            { name: 'Index',  x: -0.05, y: -0.05, z: -0.15, rotY: 0.15,  rotX: 0.85, curl1: 0.7, curl2: 0.6 },
+            { name: 'Middle', x: -0.01, y: -0.05, z: -0.16, rotY: 0.05,  rotX: 0.90, curl1: 0.7, curl2: 0.6 },
+            { name: 'Ring',   x:  0.03, y: -0.05, z: -0.15, rotY: -0.05, rotX: 0.92, curl1: 0.7, curl2: 0.6 },
+            { name: 'Pinky',  x:  0.07, y: -0.05, z: -0.14, rotY: -0.15, rotX: 0.95, curl1: 0.7, curl2: 0.6 },
+            { name: 'Thumb',  x: -0.06, y: -0.01, z: -0.08, rotY: 0.60,  rotX: 0.25, curl1: 0.4, curl2: 0.3 }
         ];
 
-        fingerBases.forEach((fBase, idx) => {
-            const joint1 = new THREE.Mesh(fingerSegmentGeo, fingerMat);
-            joint1.position.set(fBase.x, fBase.y, fBase.z);
-            joint1.rotation.y = fBase.rotY;
+        fingerConfigs.forEach((cfg) => {
+            const j1 = new THREE.Mesh(fingerSegmentGeo, gloveMat);
+            j1.position.set(cfg.x, cfg.y, cfg.z);
+            j1.rotation.y = cfg.rotY;
+            j1.rotation.x = cfg.rotX;
 
-            const joint2 = new THREE.Mesh(fingerSegmentGeo, fingerMat);
-            joint2.position.set(0, 0, -0.06);
-            joint2.rotation.x = -0.3; // slightly curled
-            joint1.add(joint2);
+            const j2 = new THREE.Mesh(fingerSegmentGeo, gloveMat);
+            j2.position.set(0, 0, -0.045);
+            j2.rotation.x = cfg.curl1;
+            j1.add(j2);
 
-            handGroup.add(joint1);
-            fingersList.push({ base: joint1, tip: joint2, initialRotX: joint1.rotation.x, initialRotY: joint1.rotation.y });
+            const j3 = new THREE.Mesh(fingerSegmentGeo, gloveMat);
+            j3.position.set(0, 0, -0.045);
+            j3.rotation.x = cfg.curl2;
+            j2.add(j3);
+
+            handGroup.add(j1);
+            fingersList.push({ j1, j2, j3, baseRotX: cfg.rotX, baseRotY: cfg.rotY, curl1: cfg.curl1, curl2: cfg.curl2 });
         });
 
-        // Add handGroup as parented viewport element under the camera!
-        camera.add(handGroup);
-        scene.add(camera); // critical so camera children render correctly
+        // 5. Dedicated Thick Solid 3D Crowbar Viewmodel Group (attached directly to camera)
+        const crowbarViewmodelGroup = new THREE.Group();
 
-        // Default resting position (Large, placed on lower right hand side)
-        const handRestPos = new THREE.Vector3(0.35, -0.28, -0.58);
+        const crowbarRedMat = new THREE.MeshStandardMaterial({ color: '#c81818', roughness: 0.2, metalness: 0.88 });
+        const crowbarSteelMat = new THREE.MeshStandardMaterial({ color: '#7c8088', roughness: 0.12, metalness: 0.96 });
+        const crowbarGripMat = new THREE.MeshStandardMaterial({ color: '#111214', roughness: 0.8 });
+
+        // Octagonal Thick Red Main Shaft (0.76m long, 0.026m radius)
+        const barShaftGeo = new THREE.CylinderGeometry(0.026, 0.026, 0.76, 8);
+        barShaftGeo.rotateX(Math.PI / 2);
+        const barShaft = new THREE.Mesh(barShaftGeo, crowbarRedMat);
+        crowbarViewmodelGroup.add(barShaft);
+
+        // Knurled Black Rubber Grip Wrap (where glove grips)
+        const barGripGeo = new THREE.CylinderGeometry(0.029, 0.029, 0.26, 10);
+        barGripGeo.rotateX(Math.PI / 2);
+        const barGrip = new THREE.Mesh(barGripGeo, crowbarGripMat);
+        barGrip.position.set(0, 0, 0.05);
+        crowbarViewmodelGroup.add(barGrip);
+
+        // Heavy Solid Steel Transition Neck Block (Fuses red shaft directly into steel hook without any gap!)
+        const neckBlockGeo = new THREE.BoxGeometry(0.052, 0.052, 0.12);
+        const neckBlock = new THREE.Mesh(neckBlockGeo, crowbarSteelMat);
+        neckBlock.position.set(0, 0.02, -0.34);
+        neckBlock.rotation.x = -0.22;
+        crowbarViewmodelGroup.add(neckBlock);
+
+        // Curved Steel Goose-Neck Hook (Top)
+        const hookGeo = new THREE.TorusGeometry(0.095, 0.025, 12, 20, Math.PI * 0.78);
+        hookGeo.rotateY(Math.PI / 2);
+        const hookMesh = new THREE.Mesh(hookGeo, crowbarSteelMat);
+        hookMesh.position.set(0, 0.045, -0.37);
+        crowbarViewmodelGroup.add(hookMesh);
+
+        // Solid Split Pry Claw Notch Tip
+        const clawTipGeo = new THREE.BoxGeometry(0.06, 0.022, 0.06);
+        const clawTip = new THREE.Mesh(clawTipGeo, crowbarSteelMat);
+        clawTip.position.set(0, 0.105, -0.435);
+        crowbarViewmodelGroup.add(clawTip);
+
+        // Solid Chisel Tail Wedge (Bottom)
+        const chiselGeo = new THREE.BoxGeometry(0.048, 0.016, 0.10);
+        const chiselMesh = new THREE.Mesh(chiselGeo, crowbarSteelMat);
+        chiselMesh.position.set(0, -0.012, 0.37);
+        crowbarViewmodelGroup.add(chiselMesh);
+
+        // Tactical Glove holding the Crowbar
+        const crowbarGlove = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.10, 0.20), gloveMat);
+        crowbarGlove.position.set(0, -0.04, 0.05);
+        crowbarViewmodelGroup.add(crowbarGlove);
+
+        // Glove Arm Sleeve
+        const crowbarSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.36, 12), sleeveMat);
+        crowbarSleeve.rotation.x = Math.PI / 2;
+        crowbarSleeve.position.set(0, -0.05, 0.28);
+        crowbarViewmodelGroup.add(crowbarSleeve);
+
+        // Position Crowbar Viewmodel in lower right of camera view
+        crowbarViewmodelGroup.position.set(0.22, -0.22, -0.42);
+        crowbarViewmodelGroup.rotation.set(0.12, 0.38, -0.32);
+        crowbarViewmodelGroup.visible = false;
+        camera.add(crowbarViewmodelGroup);
+
+        // Weapon System State
+        let currentWeapon = "FLASHLIGHT"; // "FLASHLIGHT" or "CROWBAR"
+        let crowbarSwingState = "IDLE"; // IDLE, SWINGING
+        let crowbarSwingTimer = 0.0;
+
+        function selectWeapon(weaponType) {
+            if (currentWeapon === weaponType) return;
+            currentWeapon = weaponType;
+            if (currentWeapon === "FLASHLIGHT") {
+                handGroup.visible = true;
+                crowbarViewmodelGroup.visible = false;
+                if (playerStats.battery > 0) cameraFlashlight.visible = flashlightOn;
+                const btnW = document.getElementById('btn-weapon-toggle');
+                if (btnW) btnW.innerText = "🔻 WEAPON: FLASH [1/2]";
+            } else if (currentWeapon === "CROWBAR") {
+                handGroup.visible = false;
+                crowbarViewmodelGroup.visible = true;
+                cameraFlashlight.visible = false;
+                const btnW = document.getElementById('btn-weapon-toggle');
+                if (btnW) btnW.innerText = "⚔️ WEAPON: CROWBAR [1/2]";
+            }
+            SoundSynth.playPickupSound();
+        }
+
+        const btnW = document.getElementById('btn-weapon-toggle');
+        if (btnW) {
+            btnW.addEventListener('click', () => {
+                selectWeapon(currentWeapon === "FLASHLIGHT" ? "CROWBAR" : "FLASHLIGHT");
+            });
+        }
+
+        // Add handGroup as child of camera
+        camera.add(handGroup);
+        scene.add(camera);
+
+        // Default resting viewmodel position
+        const handRestPos = new THREE.Vector3(0.28, -0.26, -0.48);
         handGroup.position.copy(handRestPos);
 
-        function animateGrabberHand(delta, isMoving) {
-            // 1. Walking bob sway
-            let swayX = 0;
-            let swayY = 0;
-            if (isMoving && !isScaredState) {
-                const multiplier = playerStats.sprinting ? 12.0 : 7.5;
-                swayX = Math.sin(moveTimer * 0.5) * 0.045;
-                swayY = Math.abs(Math.cos(moveTimer)) * 0.035;
-            }
+        // Viewmodel Inertia Sway Variables
+        let viewmodelSwayX = 0;
+        let viewmodelSwayY = 0;
+        let lastMouseYaw = 0;
+        let lastMousePitch = 0;
 
-            // 2. Sanity trembling calculations
+        function animateGrabberHand(delta, isMoving) {
+            // 1. Modern FPS Viewmodel Inertia Sway when turning camera
+            const deltaYaw = mouseYaw - lastMouseYaw;
+            const deltaPitch = mousePitch - lastMousePitch;
+            lastMouseYaw = mouseYaw;
+            lastMousePitch = mousePitch;
+
+            viewmodelSwayX += (deltaYaw * 0.4 - viewmodelSwayX) * 0.12;
+            viewmodelSwayY += (-deltaPitch * 0.4 - viewmodelSwayY) * 0.12;
+
+            // 2. Natural breathing & walking bob sway
+            let bobX = Math.sin(moveTimer * 0.5) * (isMoving ? 0.04 : 0.008);
+            let bobY = Math.abs(Math.cos(moveTimer)) * (isMoving ? 0.03 : 0.006);
+
+            // 3. Sanity muscle trembling
             let trembleX = 0;
             let trembleY = 0;
             if (playerStats.sanity < 50 && !isScaredState) {
-                const intensity = (1.0 - (playerStats.sanity / 50.0)) * 0.018;
+                const intensity = (1.0 - (playerStats.sanity / 50.0)) * 0.016;
                 trembleX = (Math.random() - 0.5) * intensity;
                 trembleY = (Math.random() - 0.5) * intensity;
-            } else if (isScaredState) {
-                // Gentle shaking on capture (greatly reduced from 0.06 for comfort)
-                trembleX = (Math.random() - 0.5) * 0.015;
-                trembleY = (Math.random() - 0.5) * 0.015;
             }
 
-            // 3. Grabbing Reach Animation Timeline
+            // 4. Grabbing Reach & Crowbar Swing Animation Timelines
             let grabZOffset = 0;
             let grabYOffset = 0;
-            let fingerCurl = 0;
+            let fingerFlex = 0;
+
+            if (crowbarSwingState === "SWINGING") {
+                crowbarSwingTimer += delta * 8.0;
+                if (crowbarSwingTimer >= 1.0) {
+                    crowbarSwingTimer = 0.0;
+                    crowbarSwingState = "IDLE";
+                }
+                const st = crowbarSwingTimer;
+                
+                // Classic Half-Life 2 Crowbar Melee Arc
+                if (st < 0.25) {
+                    // Wind up back right
+                    const phase = st / 0.25;
+                    crowbarViewmodelGroup.rotation.set(0.15 + phase * 0.4, 0.4 + phase * 0.5, -0.35 - phase * 0.3);
+                    crowbarViewmodelGroup.position.set(0.24 + phase * 0.1, -0.22 + phase * 0.05, -0.42 + phase * 0.1);
+                } else if (st < 0.65) {
+                    // Heavy Slash across screen down-left
+                    const phase = (st - 0.25) / 0.4;
+                    const slashArc = Math.sin(phase * Math.PI);
+                    crowbarViewmodelGroup.rotation.set(0.55 - phase * 1.5, 0.9 - phase * 2.2, -0.65 + phase * 1.2);
+                    crowbarViewmodelGroup.position.set(0.34 - phase * 0.38, -0.17 - phase * 0.12, -0.32 - slashArc * 0.3);
+                } else {
+                    // Quick return to rest stance
+                    const phase = (st - 0.65) / 0.35;
+                    crowbarViewmodelGroup.rotation.set(-0.95 + phase * 1.1, -1.3 + phase * 1.7, 0.55 - phase * 0.9);
+                    crowbarViewmodelGroup.position.set(-0.04 + phase * 0.28, -0.29 + phase * 0.07, -0.62 + phase * 0.2);
+                }
+            } else {
+                crowbarViewmodelGroup.rotation.set(0.15, 0.4, -0.35);
+                crowbarViewmodelGroup.position.set(0.24 + bobX + viewmodelSwayX, -0.22 - bobY + viewmodelSwayY, -0.42);
+            }
 
             if (grabState === "REACHING") {
-                grabTimer += delta * 7.0; // Reach speed
+                grabTimer += delta * 7.5;
                 if (grabTimer >= 1.0) {
                     grabTimer = 1.0;
                     grabState = "RETRACTING";
                 }
-                // Ease out
                 const t = grabTimer;
-                grabZOffset = -0.35 * Math.sin(t * Math.PI / 2);
-                grabYOffset = 0.08 * Math.sin(t * Math.PI / 2);
-                fingerCurl = 0.8 * Math.sin(t * Math.PI / 2); // curl fingers on grasp
+                grabZOffset = -0.38 * Math.sin(t * Math.PI / 2);
+                grabYOffset = 0.09 * Math.sin(t * Math.PI / 2);
+                fingerFlex = -0.7 * Math.sin(t * Math.PI / 2);
             } 
             else if (grabState === "RETRACTING") {
-                grabTimer -= delta * 5.0; // Retract speed
+                grabTimer -= delta * 5.5;
                 if (grabTimer <= 0.0) {
                     grabTimer = 0.0;
                     grabState = "IDLE";
                 }
                 const t = grabTimer;
-                grabZOffset = -0.35 * Math.sin(t * Math.PI / 2);
-                grabYOffset = 0.08 * Math.sin(t * Math.PI / 2);
-                fingerCurl = 0.8 * Math.sin(t * Math.PI / 2);
+                grabZOffset = -0.38 * Math.sin(t * Math.PI / 2);
+                grabYOffset = 0.09 * Math.sin(t * Math.PI / 2);
+                fingerFlex = 0.5 * Math.sin(t * Math.PI / 2);
             }
 
-            // Apply all offsets to Viewmodel Hand position
-            handGroup.position.x = handRestPos.x + swayX + trembleX;
-            handGroup.position.y = handRestPos.y - swayY + trembleY + grabYOffset;
+            // Apply positions to 3D Viewmodel
+            handGroup.position.x = handRestPos.x + bobX + viewmodelSwayX + trembleX;
+            handGroup.position.y = handRestPos.y - bobY + viewmodelSwayY + trembleY + grabYOffset;
             handGroup.position.z = handRestPos.z + grabZOffset;
 
-            // Apply procedural finger joints curls
+            // Viewmodel rotation lag
+            handGroup.rotation.z = -viewmodelSwayX * 1.5;
+            handGroup.rotation.x = viewmodelSwayY * 1.2;
+
+            // Apply finger flex articulation
             fingersList.forEach(f => {
-                f.base.rotation.x = f.initialRotX + (fingerCurl * 0.8);
-                f.tip.rotation.x = -0.3 - (fingerCurl * 1.2);
+                f.j1.rotation.x = f.baseRotX + fingerFlex;
+                f.j2.rotation.x = f.curl1 + (fingerFlex * 0.6);
             });
         }
 
@@ -1790,15 +2178,15 @@
             }
         });
 
-        // Trigger Click-to-Collect when viewport is active and locked
+        // Smooth Mouse Drag to Look & Weapon Attack trigger
         canvas3D.addEventListener('mousedown', (e) => {
             isMouseDown = true;
             prevMouseX = e.clientX;
             prevMouseY = e.clientY;
 
-            if (document.pointerLockElement === canvas3D || document.pointerLockElement === container) {
-                triggerHandGrabGesture();
-                collectNearbyItem();
+            // Attack trigger when pointer lock is engaged and holding crowbar
+            if (currentWeapon === "CROWBAR" && document.pointerLockElement) {
+                swingCrowbar();
             }
         });
 
@@ -1839,15 +2227,37 @@
         });
 
         window.addEventListener('keydown', (e) => { 
-            keys[e.key.toLowerCase()] = true; 
+            const k = e.key.toLowerCase();
+            keys[k] = true; 
             
-            // Keyboard Shortcuts
-            if (e.key.toLowerCase() === 'f') {
+            // Weapon Selection Shortcuts (1 for Crowbar, 2 for Flashlight)
+            if (k === '1') {
+                selectWeapon("CROWBAR");
+            }
+            if (k === '2') {
+                selectWeapon("FLASHLIGHT");
+            }
+            if (k === '3') {
+                tentacleOrbsSpawned = false;
+                spawnTentacleOrbs();
+            }
+
+            // Keyboard Action Shortcuts
+            if (k === 'f') {
                 toggleFlashlightState();
             }
-            if (e.key.toLowerCase() === 'e') {
-                triggerHandGrabGesture();
-                collectNearbyItem();
+            if (e.code === 'Space') {
+                if (currentWeapon === "CROWBAR") {
+                    swingCrowbar();
+                }
+            }
+            if (k === 'e') {
+                if (currentWeapon === "CROWBAR") {
+                    swingCrowbar();
+                } else {
+                    triggerHandGrabGesture();
+                    collectNearbyItem();
+                }
             }
         });
         window.addEventListener('keyup', (e) => { 
@@ -2019,27 +2429,57 @@
         // INTERACTION AND ITEM COLLECTION MECHANICS
         // ====================================================================
         let currentNearbyItem = null;
+        const itemRaycaster = new THREE.Raycaster();
+        const itemCamDir = new THREE.Vector3();
 
         function checkItemInteractions() {
             currentNearbyItem = null;
             interactionOverlay.classList.add('hidden');
 
-            // Find closest nearby collectible items
+            if (itemsList.length === 0) return;
+
+            // Compute camera forward vector
+            camera.getWorldDirection(itemCamDir);
+
+            let closestDist = Infinity;
+
             for (let i = 0; i < itemsList.length; i++) {
                 const item = itemsList[i];
                 const dist = camera.position.distanceTo(item.mesh.position);
 
-                if (dist < item.radius) {
+                // Magnet Auto-Pickup Option: if player walks very close (within 2.2m), auto-collect!
+                if (dist < 2.2) {
                     currentNearbyItem = item;
-                    interactionOverlay.classList.remove('hidden');
-                    break;
+                    triggerHandGrabGesture();
+                    collectNearbyItem();
+                    return;
                 }
+
+                // Generous Reach & Raycast Aim Check (up to 4.5m)
+                if (dist < item.radius || dist < 4.5) {
+                    const vecToItem = item.mesh.position.clone().sub(camera.position).normalize();
+                    const dot = itemCamDir.dot(vecToItem);
+
+                    // If facing towards the item or within 3.5m radius
+                    if ((dist < 3.5 && dot > 0.5) || (dist < 4.5 && dot > 0.85)) {
+                        if (dist < closestDist) {
+                            closestDist = dist;
+                            currentNearbyItem = item;
+                        }
+                    }
+                }
+            }
+
+            if (currentNearbyItem) {
+                const itemName = currentNearbyItem.type.toUpperCase();
+                btnInteract.innerHTML = `GRAB ${itemName} [E / CLICK]`;
+                interactionOverlay.classList.remove('hidden');
             }
 
             // Check exit portal trigger distance if active
             if (exitRiftPortal) {
                 const distToExit = camera.position.distanceTo(exitRiftPortal.position);
-                if (distToExit < 1.5) {
+                if (distToExit < 2.5) {
                     triggerWinSequence();
                 }
             }
@@ -2089,9 +2529,424 @@
         // Direct clicking on item HUD prompt
         btnInteract.addEventListener('click', (e) => {
             e.stopPropagation();
-            triggerHandGrabGesture();
-            collectNearbyItem();
+            if (currentWeapon === "CROWBAR") {
+                swingCrowbar();
+            } else {
+                triggerHandGrabGesture();
+                collectNearbyItem();
+            }
         });
+
+        // ====================================================================
+        // MELEE CROWBAR ATTACK MECHANICS & PARTICLE SPARKS
+        // ====================================================================
+        function spawnImpactSparks(pos, hexColor = '#ffffaa') {
+            const sparkCount = 12;
+            const sparkGeo = new THREE.SphereGeometry(0.04, 6, 6);
+            const sparkMat = new THREE.MeshBasicMaterial({ color: hexColor });
+
+            const group = new THREE.Group();
+            group.position.copy(pos);
+
+            const sparks = [];
+            for (let i = 0; i < sparkCount; i++) {
+                const p = new THREE.Mesh(sparkGeo, sparkMat);
+                const vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * 4.0,
+                    Math.random() * 3.0 + 1.0,
+                    (Math.random() - 0.5) * 4.0
+                );
+                group.add(p);
+                sparks.push({ mesh: p, vel: vel });
+            }
+            scene.add(group);
+
+            let ticks = 0;
+            const timer = setInterval(() => {
+                ticks++;
+                sparks.forEach(s => {
+                    s.mesh.position.addScaledVector(s.vel, 0.03);
+                    s.vel.y -= 0.15;
+                });
+                if (ticks > 15) {
+                    clearInterval(timer);
+                    scene.remove(group);
+                }
+            }, 30);
+        }
+
+        function swingCrowbar() {
+            if (currentWeapon !== "CROWBAR" || crowbarSwingState !== "IDLE") return;
+            crowbarSwingState = "SWINGING";
+            crowbarSwingTimer = 0.0;
+            
+            // Swoosh audio
+            SoundSynth.playCrowbarSwing();
+
+            // Melee Hit Detection Raycast 3.5m forward
+            const meleeDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+            let hitSomething = false;
+
+            // 1. Damage Tentacle Orbs (50 HP max, 25 damage per hit)
+            for (let i = tentacleOrbsList.length - 1; i >= 0; i--) {
+                const orb = tentacleOrbsList[i];
+                const dist = camera.position.distanceTo(orb.mesh.position);
+                const vecToOrb = orb.mesh.position.clone().sub(camera.position).normalize();
+                const dot = meleeDir.dot(vecToOrb);
+
+                if (dist < 3.6 && dot > 0.25) {
+                    hitSomething = true;
+                    orb.takeDamage(25);
+                    spawnImpactSparks(orb.mesh.position, '#aa00ff');
+                }
+            }
+
+            // 2. Damage & Knock Back Bacteria Monster
+            if (Enemy.visible) {
+                const distToEnemy = camera.position.distanceTo(Enemy.mesh.position);
+                const vecToEnemy = Enemy.mesh.position.clone().sub(camera.position).normalize();
+                const dot = meleeDir.dot(vecToEnemy);
+
+                if (distToEnemy < 3.5 && dot > 0.25) {
+                    hitSomething = true;
+                    const pushDir = Enemy.mesh.position.clone().sub(camera.position).normalize();
+                    pushDir.y = 0;
+                    Enemy.mesh.position.addScaledVector(pushDir, 6.0);
+                    Enemy.searchTimer = 4.0;
+                    spawnImpactSparks(Enemy.mesh.position, '#ffffaa');
+                }
+            }
+
+            if (hitSomething) {
+                SoundSynth.playCrowbarHit();
+                // Screen impact recoil
+                mousePitch += (Math.random() - 0.5) * 0.05;
+                mouseYaw += (Math.random() - 0.5) * 0.05;
+            }
+        }
+
+        // ====================================================================
+        // ADVANCED THREE.JS TENTACLE ORB ENEMY CLASS (Ported from TentacleOrb.js)
+        // ====================================================================
+        class TentacleOrb {
+            constructor(position, config = {}) {
+                this.config = Object.assign({
+                    count: 8,          // Number of tentacles
+                    orbSize: 0.75,     // Radius (diameter = 1.5)
+                    length: 2.2,       // Tentacle length
+                    thickness: 0.07,   // Base thickness
+                    wriggle: 0.8,      // Wriggle intensity
+                    segments: 6,       // Segments per tentacle
+                    health: 50,        // Health points (2 crowbar hits to kill)
+                    patrolSpeed: 0.04, // Speed of patrol
+                    bobHeight: 0.4,    // Bobbing height
+                    bobSpeed: 2.0      // Bobbing speed
+                }, config);
+
+                this.health = this.config.health;
+                this.isOrb = true;
+                this.attackCooldown = 0.0;
+                this.tentacles = [];
+
+                // Base position vector for patrol and bobbing
+                this.basePosition = position ? position.clone() : new THREE.Vector3(0, 1.5, 0);
+
+                // Build materials & mesh hierarchy
+                this.createMaterials();
+                this.createOrb();
+                this.createTentacles();
+
+                // Generate patrol path across maze corridors
+                this.patrolPath = this.generatePatrolPath();
+                this.currentWaypointIndex = 0;
+
+                // Add to scene and global list
+                scene.add(this.mesh);
+                tentacleOrbsList.push(this);
+            }
+
+            createMaterials() {
+                this.orbMaterial = new THREE.MeshStandardMaterial({
+                    color: '#2a3a60',
+                    emissive: '#4411aa',
+                    emissiveIntensity: 0.95,
+                    roughness: 0.25,
+                    metalness: 0.3,
+                    transparent: true,
+                    opacity: 0.88
+                });
+
+                this.tentacleMaterial = new THREE.MeshStandardMaterial({
+                    color: '#991212',
+                    emissive: '#330011',
+                    roughness: 0.3,
+                    metalness: 0.5
+                });
+            }
+
+            createOrb() {
+                this.mesh = new THREE.Group();
+                
+                // Outer glowing sphere core
+                const sphereGeo = new THREE.SphereGeometry(this.config.orbSize, 20, 20);
+                this.orbCore = new THREE.Mesh(sphereGeo, this.orbMaterial);
+                this.mesh.add(this.orbCore);
+
+                // Inner pulsing light
+                this.pointLight = new THREE.PointLight('#a044ff', 1.8, 7.0);
+                this.mesh.add(this.pointLight);
+
+                this.mesh.position.copy(this.basePosition);
+            }
+
+            createTentacles() {
+                const count = this.config.count;
+                const segCount = this.config.segments;
+                const segLength = this.config.length / segCount;
+
+                for (let i = 0; i < count; i++) {
+                    const phi = Math.acos(2 * Math.random() - 1);
+                    const theta = Math.random() * Math.PI * 2;
+                    const dir = new THREE.Vector3(
+                        Math.sin(phi) * Math.cos(theta),
+                        Math.sin(phi) * Math.sin(theta),
+                        Math.cos(phi)
+                    ).normalize();
+
+                    const basePos = dir.clone().multiplyScalar(this.config.orbSize);
+
+                    const points = [];
+                    for (let s = 0; s <= segCount; s++) {
+                        points.push(basePos.clone().add(dir.clone().multiplyScalar(s * segLength)));
+                    }
+
+                    // Create smooth tube geometry
+                    const curve = new THREE.CatmullRomCurve3(points);
+                    const tubeGeo = new THREE.TubeGeometry(curve, 16, this.config.thickness, 8, false);
+                    const tentacleMesh = new THREE.Mesh(tubeGeo, this.tentacleMaterial);
+                    
+                    const tentacleGroup = new THREE.Group();
+                    tentacleGroup.add(tentacleMesh);
+                    this.mesh.add(tentacleGroup);
+
+                    this.tentacles.push({
+                        mesh: tentacleMesh,
+                        group: tentacleGroup,
+                        points: points,
+                        basePos: basePos.clone(),
+                        direction: dir.clone(),
+                        timeOffset: Math.random() * 100
+                    });
+                }
+            }
+
+            generatePatrolPath() {
+                const d = 6.0;
+                const b = this.basePosition;
+                return [
+                    new THREE.Vector3(b.x - d, b.y, b.z - d),
+                    new THREE.Vector3(b.x + d, b.y, b.z - d),
+                    new THREE.Vector3(b.x + d, b.y, b.z + d),
+                    new THREE.Vector3(b.x - d, b.y, b.z + d)
+                ];
+            }
+
+            update(delta, time) {
+                if (this.attackCooldown > 0) this.attackCooldown -= delta;
+
+                // 1. Standoff distance pursuit check (~3.5m to 4.2m standoff gap)
+                const distToPlayer = camera.position.distanceTo(this.mesh.position);
+                const playerDir = camera.position.clone().sub(this.basePosition);
+                playerDir.y = 0;
+
+                if (distToPlayer < 16.0) {
+                    playerDir.normalize();
+                    if (distToPlayer > 4.2) {
+                        // Approach player until 4.2m standoff distance
+                        this.basePosition.addScaledVector(playerDir, 1.25 * delta);
+                    } else if (distToPlayer < 3.2) {
+                        // Hover backwards if player steps too close
+                        this.basePosition.addScaledVector(playerDir, -0.9 * delta);
+                    }
+
+                    // Glow blood red when hovering in standoff combat mode
+                    this.orbMaterial.emissive.set('#ff0033');
+                    this.pointLight.color.set('#ff0033');
+                } else {
+                    // Patrol square
+                    if (this.patrolPath && this.patrolPath.length > 0) {
+                        const target = this.patrolPath[this.currentWaypointIndex];
+                        const toTarget = target.clone().sub(this.basePosition);
+                        toTarget.y = 0;
+
+                        if (toTarget.length() < 0.3) {
+                            this.currentWaypointIndex = (this.currentWaypointIndex + 1) % this.patrolPath.length;
+                        } else {
+                            const move = toTarget.normalize().multiplyScalar(this.config.patrolSpeed);
+                            this.basePosition.add(move);
+                        }
+                    }
+                    this.orbMaterial.emissive.set('#4411aa');
+                    this.pointLight.color.set('#a044ff');
+                }
+
+                // 2. Apply horizontal position and vertical bobbing
+                this.mesh.position.x = this.basePosition.x;
+                this.mesh.position.z = this.basePosition.z;
+                this.mesh.position.y = this.basePosition.y + Math.sin(time * this.config.bobSpeed) * this.config.bobHeight;
+                this.mesh.rotation.y += delta * 0.6;
+
+                // 3. Update tentacles wriggle & extension physics towards player
+                const isStriking = distToPlayer < 4.5;
+                const vecToCam = camera.position.clone().sub(this.mesh.position).normalize();
+
+                const segCount = this.config.segments;
+                const baseLength = this.config.length;
+                // Extend tentacles forward across standoff gap during strike!
+                const currentLength = isStriking ? baseLength * 1.8 : baseLength;
+                const segLength = currentLength / segCount;
+
+                this.tentacles.forEach((t) => {
+                    for (let i = 1; i <= segCount; i++) {
+                        const ratio = i / segCount;
+                        const wiggleAmount = (isStriking ? 1.6 : this.config.wriggle) * ratio * ratio;
+                        const noiseX = Math.sin((time + t.timeOffset) * 2.5 + i * 0.5) * wiggleAmount;
+                        const noiseY = Math.cos((time + t.timeOffset) * 2.8 + i * 0.7) * wiggleAmount;
+
+                        // Blend tentacle rest direction towards player when striking from standoff
+                        const targetDir = isStriking ? t.direction.clone().lerp(vecToCam, ratio * 0.7).normalize() : t.direction;
+                        const restPos = t.basePos.clone().add(targetDir.multiplyScalar(i * segLength));
+                        
+                        const up = new THREE.Vector3(0, 1, 0);
+                        let right = new THREE.Vector3().crossVectors(targetDir, up).normalize();
+                        if (right.length() < 0.1) right = new THREE.Vector3(1, 0, 0);
+                        const forward = new THREE.Vector3().crossVectors(right, targetDir).normalize();
+
+                        t.points[i].copy(restPos)
+                            .addScaledVector(right, noiseX)
+                            .addScaledVector(forward, noiseY);
+                    }
+
+                    // Rebuild tube geometry
+                    const newCurve = new THREE.CatmullRomCurve3(t.points);
+                    t.mesh.geometry.dispose();
+                    t.mesh.geometry = new THREE.TubeGeometry(newCurve, 16, this.config.thickness * 0.85, 6, false);
+                });
+
+                // 4. Long Tentacle Lash Strike Attack from Standoff Distance (<=4.2m)
+                if (distToPlayer <= 4.2 && !isScaredState) {
+                    if (this.attackCooldown <= 0) {
+                        this.attackCooldown = 1.6; // 1.6s strike interval
+                        
+                        // Drain player sanity
+                        playerStats.sanity = Math.max(0, playerStats.sanity - 20.0);
+                        lightsFlickerTrigger = 30;
+
+                        // Audio & visual lash impact
+                        SoundSynth.playScareEffect();
+                        spawnImpactSparks(camera.position, '#aa00ff');
+
+                        // Camera recoil strike tilt
+                        mousePitch += (Math.random() - 0.5) * 0.14;
+                        mouseYaw += (Math.random() - 0.5) * 0.14;
+                    }
+                }
+            }
+
+            takeDamage(amount) {
+                this.health -= amount;
+
+                // Flash orb core bright red on hit
+                this.orbCore.material.emissive.set('#ff0000');
+                this.pointLight.color.set('#ff0000');
+                setTimeout(() => {
+                    if (this.orbCore) {
+                        this.orbCore.material.emissive.set('#4411aa');
+                        this.pointLight.color.set('#a044ff');
+                    }
+                }, 180);
+
+                if (this.health <= 0) {
+                    this.destroy();
+                }
+            }
+
+            destroy() {
+                // Purple explosion spark burst
+                spawnImpactSparks(this.mesh.position, '#aa00ff');
+
+                scene.remove(this.mesh);
+                const idx = tentacleOrbsList.indexOf(this);
+                if (idx > -1) tentacleOrbsList.splice(idx, 1);
+
+                // Restore player sanity on destroy
+                playerStats.sanity = Math.min(100, playerStats.sanity + 25);
+                SoundSynth.playScareEffect();
+
+                // Respawn next single Tentacle Orb after EXACTLY 10 SECONDS!
+                setTimeout(() => {
+                    if (!isScaredState && !isGameWon) {
+                        spawnTentacleOrbs();
+                    }
+                }, 10000);
+            }
+        }
+
+        // ====================================================================
+        // TENTACLE ORB SINGLE ENEMY SPAWNER
+        // ====================================================================
+        let sessionTimer = 0;
+        let tentacleOrbsSpawned = false;
+        const tentacleOrbsList = [];
+
+        function spawnTentacleOrbs() {
+            // Only allow 1 active Tentacle Orb at a time!
+            if (tentacleOrbsList.length >= 1) return;
+            tentacleOrbsSpawned = true;
+
+            // HUD Banner Warning
+            const glitchElem = document.getElementById('glitch-text');
+            if (glitchElem) {
+                glitchElem.innerText = "⚠️ ANOMALOUS TENTACLE ORB EMERGED! EQUIP CROWBAR [1]";
+                glitchElem.style.display = "block";
+                setTimeout(() => {
+                    glitchElem.style.display = "none";
+                }, 4000);
+            }
+
+            SoundSynth.playScareEffect();
+
+            // Find an empty maze corridor near the player
+            const playerCellX = Math.floor(camera.position.x / GRID_CELL_SIZE);
+            const playerCellZ = Math.floor(camera.position.z / GRID_CELL_SIZE);
+
+            const emptyCells = [];
+            for (let x = 2; x < GRID_COUNT - 2; x++) {
+                for (let z = 2; z < GRID_COUNT - 2; z++) {
+                    if (grid[x][z] === 0) {
+                        const distToPlayer = Math.hypot(x - playerCellX, z - playerCellZ);
+                        if (distToPlayer >= 3 && distToPlayer <= 10) {
+                            emptyCells.push({ x, z, dist: distToPlayer });
+                        }
+                    }
+                }
+            }
+            emptyCells.sort((a, b) => a.dist - b.dist);
+
+            // Instantiate ONLY 1 Tentacle Orb enemy at a time
+            if (emptyCells.length > 0) {
+                const cell = emptyCells[0];
+                const pos = new THREE.Vector3(cell.x * GRID_CELL_SIZE, 1.5, cell.z * GRID_CELL_SIZE);
+                new TentacleOrb(pos);
+            }
+        }
+
+        function updateTentacleOrbs(delta, time) {
+            for (let i = tentacleOrbsList.length - 1; i >= 0; i--) {
+                const orb = tentacleOrbsList[i];
+                orb.update(delta, time);
+            }
+        }
 
         // ====================================================================
         // GAME OVER & WIN MODAL TRIGGERS
@@ -2146,6 +3001,12 @@
             isGameWon = false;
             flashlightOn = true;
 
+            // Reset survival time & tentacle orbs
+            sessionTimer = 0;
+            tentacleOrbsSpawned = false;
+            tentacleOrbsList.forEach(orb => scene.remove(orb.mesh));
+            tentacleOrbsList.length = 0;
+
             // Reset survival stats
             playerStats.battery = 100;
             playerStats.sanity = 100;
@@ -2155,6 +3016,8 @@
             playerStats.tapesCollected = 0;
             tapeCountTxt.innerText = "0";
             escapePrompt.classList.add('hidden');
+
+            selectWeapon("FLASHLIGHT");
 
             camera.position.set(4, 1.7, 4);
             mouseYaw = 0;
@@ -2185,9 +3048,17 @@
             const delta = Math.min((currentTime - lastTime) / 1000, 0.1);
             lastTime = currentTime;
 
-            // 1. Process player statistics, sprints, battery decays, food/water
+            // 1. Process player statistics, sytem timers, battery decays, food/water
             let isMoving = false;
             if (!isScaredState && !isGameWon) {
+                // Survival Session Timer tracking 10s Tentacle Orb emergence
+                sessionTimer += delta;
+                if (sessionTimer >= 10.0 && !tentacleOrbsSpawned) {
+                    spawnTentacleOrbs();
+                }
+
+                // Update animated Tentacle Orbs
+                updateTentacleOrbs(delta, currentTime * 0.001);
                 
                 // Track sprinting criteria (Shift or mobile button active)
                 const wantsSprint = (keys['shift'] || mobileSprinting) && playerStats.stamina > 5;
@@ -2195,12 +3066,12 @@
 
                 if (movementKeysPressed && wantsSprint) {
                     playerStats.sprinting = true;
-                    // Drain stamina faster
-                    playerStats.stamina = Math.max(0, playerStats.stamina - delta * 35);
+                    // Drain stamina at a balanced rate
+                    playerStats.stamina = Math.max(0, playerStats.stamina - delta * 12.0);
                 } else {
                     playerStats.sprinting = false;
-                    // Replenish stamina slowly when standing/walking
-                    playerStats.stamina = Math.min(100, playerStats.stamina + delta * 20);
+                    // Replenish stamina quickly when standing/walking
+                    playerStats.stamina = Math.min(100, playerStats.stamina + delta * 32.0);
                 }
 
                 // Handle FPS keyboard controls and virtual mobile joysticks
@@ -2235,29 +3106,29 @@
 
                 checkCollisions(camera.position);
 
-                // Decay flashlight battery
+                // Decay flashlight battery (slowed down so battery lasts ~4x longer)
                 if (flashlightOn) {
-                    playerStats.battery = Math.max(0, playerStats.battery - delta * 2.8);
+                    playerStats.battery = Math.max(0, playerStats.battery - delta * 0.75);
                     if (playerStats.battery <= 0) {
                         flashlightOn = false;
                         cameraFlashlight.visible = false;
                     }
                 }
 
-                // Hunger & Thirst Decay over time
-                const decayMultiplier = playerStats.sprinting ? 1.8 : 1.0;
-                playerStats.hunger = Math.max(0, playerStats.hunger - delta * 0.45 * decayMultiplier);
-                playerStats.thirst = Math.max(0, playerStats.thirst - delta * 0.65 * decayMultiplier);
+                // Hunger & Thirst Decay over time (significantly slowed down)
+                const decayMultiplier = playerStats.sprinting ? 1.5 : 1.0;
+                playerStats.hunger = Math.max(0, playerStats.hunger - delta * 0.14 * decayMultiplier);
+                playerStats.thirst = Math.max(0, playerStats.thirst - delta * 0.18 * decayMultiplier);
 
                 // Mind decay if starving or dehydrated
-                let hungerSanityPenalty = playerStats.hunger <= 0 ? 3.0 : 0.0;
-                let thirstSanityPenalty = playerStats.thirst <= 0 ? 5.0 : 0.0;
+                let hungerSanityPenalty = playerStats.hunger <= 0 ? 2.0 : 0.0;
+                let thirstSanityPenalty = playerStats.thirst <= 0 ? 3.0 : 0.0;
 
                 // Ambient mind decay if in absolute darkness
                 if (!flashlightOn) {
-                    playerStats.sanity = Math.max(0, playerStats.sanity - delta * (3.5 + hungerSanityPenalty + thirstSanityPenalty));
+                    playerStats.sanity = Math.max(0, playerStats.sanity - delta * (0.75 + hungerSanityPenalty + thirstSanityPenalty));
                 } else {
-                    playerStats.sanity = Math.max(0, Math.min(100, playerStats.sanity + delta * 0.8 - delta * (hungerSanityPenalty + thirstSanityPenalty)));
+                    playerStats.sanity = Math.max(0, Math.min(100, playerStats.sanity + delta * 1.6 - delta * (hungerSanityPenalty + thirstSanityPenalty)));
                 }
 
                 // Warn on near complete insanity
@@ -2335,10 +3206,13 @@
             camera.rotation.y = mouseYaw;
             camera.rotation.x = mousePitch;
 
-            // Battery beams attachment alignment
-            cameraFlashlight.position.copy(camera.position);
-            const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-            cameraFlashlight.target.position.copy(camera.position).add(dir);
+            // 3D Flashlight Spotlight Beam World Alignment
+            const flashWorldPos = new THREE.Vector3();
+            flashHead.getWorldPosition(flashWorldPos);
+            cameraFlashlight.position.copy(flashWorldPos);
+
+            const flashCamDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+            cameraFlashlight.target.position.copy(flashWorldPos).add(flashCamDir.multiplyScalar(15.0));
 
             // Sync dynamic Point lights near player coordinates & adjust pooling color depending on Biome
             const sortedFixtures = lightFixtures.map(fixtureObj => {

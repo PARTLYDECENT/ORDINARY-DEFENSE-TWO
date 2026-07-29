@@ -1291,6 +1291,191 @@ window.SporeTower = class SporeTower {
             this.muzzleFlashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.01, 4, 4), new THREE.MeshBasicMaterial({ visible: false }));
             group.add(this.turretHead);
 
+        } else if (this.type === 'o2_scrubber') {
+            // O2 Bio-Scrubber Array (Cyan misting ventilation tower)
+            const baseGeo = new THREE.CylinderGeometry(0.65, 0.75, 0.3, 10);
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3, metalness: 0.8 });
+            const base = new THREE.Mesh(baseGeo, baseMat);
+            base.position.y = 0.15;
+            base.castShadow = true;
+            group.add(base);
+
+            const towerGeo = new THREE.CylinderGeometry(0.4, 0.5, 0.8, 10);
+            const towerMat = new THREE.MeshStandardMaterial({ color: 0x0891b2, roughness: 0.2, metalness: 0.8 });
+            const towerMesh = new THREE.Mesh(towerGeo, towerMat);
+            towerMesh.position.y = 0.7;
+            towerMesh.castShadow = true;
+            group.add(towerMesh);
+
+            // Rotating top scrubber fan
+            this.scrubberFan = new THREE.Group();
+            this.scrubberFan.position.set(0, 1.15, 0);
+            const fanMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, metalness: 0.9 });
+            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 8), fanMat);
+            this.scrubberFan.add(hub);
+            for (let i = 0; i < 4; i++) {
+                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.015, 0.08), fanMat);
+                blade.rotation.y = (i * Math.PI) / 2;
+                blade.position.set(Math.cos(i * Math.PI / 2) * 0.18, 0, Math.sin(i * Math.PI / 2) * 0.18);
+                this.scrubberFan.add(blade);
+            }
+            group.add(this.scrubberFan);
+
+            this.scrubberLight = new THREE.PointLight(0x22d3ee, 1.5, 4.0);
+            this.scrubberLight.position.set(0, 0.9, 0);
+            group.add(this.scrubberLight);
+
+            this.turretHead = new THREE.Group();
+            this.pulseCore = towerMesh;
+            this.chestLight = this.scrubberLight;
+            this.muzzleFlash = new THREE.PointLight(0x22d3ee, 0, 1);
+            this.muzzleFlashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.01, 4, 4), new THREE.MeshBasicMaterial({ visible: false }));
+            group.add(this.turretHead);
+
+        } else if (this.type === 'climate_regulator') {
+            // Thermal Climate Regulator (Heat Radiator Core)
+            const baseGeo = new THREE.CylinderGeometry(0.65, 0.75, 0.25, 8);
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3, metalness: 0.8 });
+            const base = new THREE.Mesh(baseGeo, baseMat);
+            base.position.y = 0.125;
+            base.castShadow = true;
+            group.add(base);
+
+            // Core radiator fins
+            const radiatorGeo = new THREE.BoxGeometry(0.6, 0.7, 0.6);
+            const radiatorMat = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.3, metalness: 0.9 });
+            const radiator = new THREE.Mesh(radiatorGeo, radiatorMat);
+            radiator.position.y = 0.6;
+            radiator.castShadow = true;
+            group.add(radiator);
+
+            // Rotating thermal coil rings
+            this.thermalCoil = new THREE.Group();
+            this.thermalCoil.position.set(0, 1.05, 0);
+            const ringGeo = new THREE.TorusGeometry(0.32, 0.04, 6, 16);
+            ringGeo.rotateX(Math.PI / 2);
+            const ringMesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+            this.thermalCoil.add(ringMesh);
+            group.add(this.thermalCoil);
+
+            this.thermalLight = new THREE.PointLight(0xf97316, 1.8, 4.5);
+            this.thermalLight.position.set(0, 0.8, 0);
+            group.add(this.thermalLight);
+
+            this.turretHead = new THREE.Group();
+            this.pulseCore = radiator;
+            this.chestLight = this.thermalLight;
+            this.muzzleFlash = new THREE.PointLight(0xf97316, 0, 1);
+            this.muzzleFlashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.01, 4, 4), new THREE.MeshBasicMaterial({ visible: false }));
+            group.add(this.turretHead);
+
+        } else if (this.type === 'hydroponic_sphere') {
+            // Hydroponic Greenhouse Sphere
+            const baseGeo = new THREE.CylinderGeometry(0.65, 0.75, 0.2, 10);
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3, metalness: 0.8 });
+            const base = new THREE.Mesh(baseGeo, baseMat);
+            base.position.y = 0.1;
+            base.castShadow = true;
+            group.add(base);
+
+            // Inside flora sprouts
+            this.bioFlora = new THREE.Group();
+            this.bioFlora.position.y = 0.35;
+            const sproutGeo = new THREE.SphereGeometry(0.08, 6, 6);
+            const sproutMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+            for (let i = 0; i < 5; i++) {
+                const angle = (i / 5) * Math.PI * 2;
+                const sp = new THREE.Mesh(sproutGeo, sproutMat);
+                sp.position.set(Math.cos(angle) * 0.25, 0, Math.sin(angle) * 0.25);
+                this.bioFlora.add(sp);
+            }
+            group.add(this.bioFlora);
+
+            // Translucent glass dome
+            const domeGeo = new THREE.SphereGeometry(0.55, 12, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+            const domeMat = new THREE.MeshStandardMaterial({
+                color: 0x16a34a,
+                transparent: true,
+                opacity: 0.35,
+                roughness: 0.05,
+                metalness: 0.95
+            });
+            const dome = new THREE.Mesh(domeGeo, domeMat);
+            dome.position.y = 0.2;
+            dome.castShadow = true;
+            group.add(dome);
+
+            this.bioLight = new THREE.PointLight(0x4ade80, 1.5, 4.0);
+            this.bioLight.position.set(0, 0.6, 0);
+            group.add(this.bioLight);
+
+            this.turretHead = new THREE.Group();
+            this.pulseCore = dome;
+            this.chestLight = this.bioLight;
+            this.muzzleFlash = new THREE.PointLight(0x4ade80, 0, 1);
+            this.muzzleFlashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.01, 4, 4), new THREE.MeshBasicMaterial({ visible: false }));
+            group.add(this.turretHead);
+
+        } else if (this.type === 'radiation_deflector') {
+            // Lead Radiation Deflector
+            const baseGeo = new THREE.CylinderGeometry(0.7, 0.8, 0.3, 8);
+            const leadMat = new THREE.MeshStandardMaterial({ color: 0x3b0764, metalness: 0.9, roughness: 0.3 });
+            const base = new THREE.Mesh(baseGeo, leadMat);
+            base.position.y = 0.15;
+            base.castShadow = true;
+            group.add(base);
+
+            const pylonGeo = new THREE.CylinderGeometry(0.12, 0.22, 1.0, 8);
+            const pylon = new THREE.Mesh(pylonGeo, leadMat);
+            pylon.position.y = 0.8;
+            pylon.castShadow = true;
+            group.add(pylon);
+
+            // Orbiting purple forcefield ring
+            this.forcefieldRing = new THREE.Mesh(
+                new THREE.TorusGeometry(0.45, 0.03, 6, 16),
+                new THREE.MeshBasicMaterial({ color: 0xc084fc })
+            );
+            this.forcefieldRing.position.y = 1.3;
+            group.add(this.forcefieldRing);
+
+            this.radLight = new THREE.PointLight(0xc084fc, 1.8, 5.0);
+            this.radLight.position.set(0, 1.3, 0);
+            group.add(this.radLight);
+
+            this.turretHead = new THREE.Group();
+            this.pulseCore = pylon;
+            this.chestLight = this.radLight;
+            this.muzzleFlash = new THREE.PointLight(0xc084fc, 0, 1);
+            this.muzzleFlashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.01, 4, 4), new THREE.MeshBasicMaterial({ visible: false }));
+            group.add(this.turretHead);
+
+        } else if (this.type === 'cryo_vault') {
+            // Cryo Storage Vault
+            const vaultGeo = new THREE.BoxGeometry(1.1, 0.7, 0.9);
+            const vaultMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.85, roughness: 0.2 });
+            const vault = new THREE.Mesh(vaultGeo, vaultMat);
+            vault.position.y = 0.35;
+            vault.castShadow = true;
+            group.add(vault);
+
+            // Digital keypad / frost lock indicator
+            const lockGeo = new THREE.BoxGeometry(0.2, 0.12, 0.04);
+            const lockMesh = new THREE.Mesh(lockGeo, new THREE.MeshBasicMaterial({ color: 0x2dd4bf }));
+            lockMesh.position.set(0, 0.45, 0.47);
+            group.add(lockMesh);
+
+            this.cryoLight = new THREE.PointLight(0x2dd4bf, 1.4, 3.5);
+            this.cryoLight.position.set(0, 0.5, 0.5);
+            group.add(this.cryoLight);
+
+            this.turretHead = new THREE.Group();
+            this.pulseCore = vault;
+            this.chestLight = this.cryoLight;
+            this.muzzleFlash = new THREE.PointLight(0x2dd4bf, 0, 1);
+            this.muzzleFlashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.01, 4, 4), new THREE.MeshBasicMaterial({ visible: false }));
+            group.add(this.turretHead);
+
         } else {
             // ==========================================
             // GATLING GUN / HEAVY MACHINE GUN (Realism)
@@ -1738,6 +1923,31 @@ window.SporeTower = class SporeTower {
             }
             return;
         }
+        if (this.type === 'o2_scrubber') {
+            if (this.scrubberFan) this.scrubberFan.rotation.y += dt * 5.0;
+            if (this.scrubberLight) this.scrubberLight.intensity = 0.8 + 0.4 * Math.sin(Date.now() * 0.005);
+            return;
+        }
+        if (this.type === 'climate_regulator') {
+            if (this.thermalCoil) this.thermalCoil.rotation.y += dt * 1.5;
+            if (this.thermalLight) this.thermalLight.intensity = 0.7 + 0.5 * Math.sin(Date.now() * 0.008);
+            return;
+        }
+        if (this.type === 'hydroponic_sphere') {
+            if (this.bioFlora) this.bioFlora.rotation.y += dt * 0.5;
+            return;
+        }
+        if (this.type === 'radiation_deflector') {
+            if (this.forcefieldRing) {
+                this.forcefieldRing.rotation.z += dt * 2.0;
+                this.forcefieldRing.rotation.x += dt * 1.0;
+            }
+            return;
+        }
+        if (this.type === 'cryo_vault') {
+            if (this.cryoLight) this.cryoLight.intensity = 0.6 + 0.4 * Math.sin(Date.now() * 0.004);
+            return;
+        }
 
         if (this.disabledTimer > 0) {
             this.disabledTimer -= dt;
@@ -1884,7 +2094,7 @@ window.SporeTower = class SporeTower {
     }
 
     shoot() {
-        this.cooldown = this.specs.fireRate;
+        this.cooldown = this.specs.fireRate * (window.moraleFireRateBuff || 1.0);
 
         if (this.type === 'bio_corroder') {
             const startPos = new THREE.Vector3(0, 0, 0.45).applyMatrix4(this.turretHead.matrixWorld);

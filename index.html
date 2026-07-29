@@ -388,7 +388,7 @@
                             <i class="fa-solid fa-play animate-pulse text-cyan-300"></i> START <i class="fa-solid fa-chevron-down text-xs opacity-60 group-hover:rotate-180 transition-transform duration-300"></i>
                         </button> <!-- Dropdown Menu -->
                         <div onwheel="event.stopPropagation()" ontouchmove="event.stopPropagation()" class="absolute top-[105%] left-0 w-64 bg-slate-950/95 border border-cyan-500/40 rounded-xl shadow-2xl p-2 flex flex-col gap-1.5 z-50 max-h-[220px] overflow-y-auto">
-                            <div onclick="window.CampaignManager.showBriefing(0)" class="flex items-center gap-3 p-3 rounded-lg hover:bg-cyan-950/40 border border-transparent hover:border-cyan-500/20 cursor-pointer text-left transition-all duration-200 group/item">
+                            <div onclick="window.CampaignManager.showCampaignSelector()" class="flex items-center gap-3 p-3 rounded-lg hover:bg-cyan-955/40 border border-transparent hover:border-cyan-500/20 cursor-pointer text-left transition-all duration-200 group/item">
                                 <div class="w-8 h-8 rounded-md bg-emerald-950/60 flex items-center justify-center text-emerald-400 group-hover/item:bg-emerald-900">
                                     <i class="fa-solid fa-bolt text-sm"></i>
                                 </div>
@@ -678,7 +678,7 @@
                     </div>
                 </div>
                 <!-- Survival Status Panel -->
-                <div class="blur-panel rounded-xl px-5 py-2 flex items-center gap-4 shadow-2xl border-emerald-500/20 text-xs transition-all duration-300">
+                <div class="blur-panel rounded-xl px-5 py-2 flex items-center gap-3.5 shadow-2xl border-emerald-500/20 text-xs transition-all duration-300 overflow-x-auto max-w-[70vw]">
                     <span class="orbitron font-bold text-emerald-400 tracking-wider uppercase text-[10px]">Survival:</span>
                     <!-- Food Bar -->
                     <div class="flex flex-col gap-0.5">
@@ -686,51 +686,115 @@
                             <span><i class="fa-solid fa-apple-whole text-green-500 mr-1"></i>FOOD</span>
                             <span id="hud-food-val" class="orbitron">100%</span>
                         </div>
-                        <div class="w-20 h-1.5 bg-emerald-950/60 rounded-full overflow-hidden border border-green-500/20">
+                        <div class="w-16 h-1.5 bg-emerald-950/60 rounded-full overflow-hidden border border-green-500/20">
                             <div id="hud-food-bar" class="h-full bg-green-500 duration-300" style="width: 100%;"></div>
                         </div>
                     </div>
                     <!-- Food Reserve & Eat Button -->
-                    <div class="flex items-center gap-1.5 bg-emerald-950/40 rounded px-2 py-0.5 border border-emerald-500/20">
+                    <div class="flex items-center gap-1 bg-emerald-950/40 rounded px-1.5 py-0.5 border border-emerald-500/20">
                         <span class="text-[9px] font-bold text-emerald-400">Stock: <span id="hud-food-stock" class="text-white">0</span></span>
                         <button id="eat-btn" class="bg-green-700 hover:bg-green-600 text-white font-bold text-[8px] px-1 rounded cursor-pointer transition-all active:scale-90 select-none">EAT</button>
                     </div>
-                    <div class="h-6 w-[1px] bg-emerald-500/20"></div>
+                    <div class="h-5 w-[1px] bg-emerald-500/20"></div>
                     <!-- Water Bar -->
                     <div class="flex flex-col gap-0.5">
                         <div class="flex justify-between items-center text-[9px] text-emerald-400/90 font-semibold">
                             <span><i class="fa-solid fa-droplet text-sky-400 mr-1"></i>WATER</span>
                             <span id="hud-water-val" class="orbitron">100%</span>
                         </div>
-                        <div class="w-20 h-1.5 bg-emerald-950/60 rounded-full overflow-hidden border border-sky-500/20">
+                        <div class="w-16 h-1.5 bg-emerald-950/60 rounded-full overflow-hidden border border-sky-500/20">
                             <div id="hud-water-bar" class="h-full bg-sky-500 duration-300" style="width: 100%;"></div>
                         </div>
                     </div>
-                    <div class="h-6 w-[1px] bg-emerald-500/20"></div>
+                    <div class="h-5 w-[1px] bg-emerald-500/20"></div>
                     <!-- Power Bar -->
                     <div class="flex flex-col gap-0.5">
                         <div class="flex justify-between items-center text-[9px] text-emerald-400/90 font-semibold">
                             <span><i class="fa-solid fa-bolt text-yellow-400 mr-1"></i>POWER</span>
                             <span id="hud-power-val" class="orbitron">100%</span>
                         </div>
-                        <div class="w-20 h-1.5 bg-emerald-950/60 rounded-full overflow-hidden border border-yellow-500/20">
+                        <div class="w-16 h-1.5 bg-emerald-950/60 rounded-full overflow-hidden border border-yellow-500/20">
                             <div id="hud-power-bar" class="h-full bg-yellow-500 duration-300" style="width: 100%;"></div>
+                        </div>
+                    </div>
+                    <div class="h-5 w-[1px] bg-emerald-500/20"></div>
+                    <!-- Oxygen Bar -->
+                    <div class="flex flex-col gap-0.5">
+                        <div class="flex justify-between items-center text-[9px] text-cyan-400/90 font-semibold">
+                            <span><i class="fa-solid fa-wind text-cyan-400 mr-1"></i>O2</span>
+                            <span id="hud-o2-val" class="orbitron">100%</span>
+                        </div>
+                        <div class="w-16 h-1.5 bg-cyan-950/60 rounded-full overflow-hidden border border-cyan-500/20">
+                            <div id="hud-o2-bar" class="h-full bg-cyan-400 duration-300" style="width: 100%;"></div>
+                        </div>
+                    </div>
+                    <button id="o2-purge-btn" class="bg-cyan-700 hover:bg-cyan-600 text-white font-bold text-[8px] px-1 rounded cursor-pointer transition-all active:scale-90 select-none">PURIFY</button>
+                    <div class="h-5 w-[1px] bg-emerald-500/20"></div>
+                    <!-- Temperature Meter -->
+                    <div class="flex flex-col gap-0.5">
+                        <div class="flex justify-between items-center text-[9px] text-orange-400/90 font-semibold">
+                            <span><i class="fa-solid fa-temperature-half text-orange-400 mr-1"></i>TEMP</span>
+                            <span id="hud-temp-val" class="orbitron">+20°C</span>
+                        </div>
+                        <div class="w-16 h-1.5 bg-amber-950/60 rounded-full overflow-hidden border border-orange-500/20">
+                            <div id="hud-temp-bar" class="h-full bg-orange-400 duration-300" style="width: 50%;"></div>
+                        </div>
+                    </div>
+                    <button id="temp-burst-btn" class="bg-orange-700 hover:bg-orange-600 text-white font-bold text-[8px] px-1 rounded cursor-pointer transition-all active:scale-90 select-none">BURST</button>
+                    <div class="h-5 w-[1px] bg-emerald-500/20"></div>
+                    <!-- Radiation Meter -->
+                    <div class="flex flex-col gap-0.5">
+                        <div class="flex justify-between items-center text-[9px] text-purple-400/90 font-semibold">
+                            <span><i class="fa-solid fa-radiation text-purple-400 mr-1"></i>RAD</span>
+                            <span id="hud-rad-val" class="orbitron">0 RAD</span>
+                        </div>
+                        <div class="w-16 h-1.5 bg-purple-950/60 rounded-full overflow-hidden border border-purple-500/20">
+                            <div id="hud-rad-bar" class="h-full bg-purple-500 duration-300" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <!-- Cryo Vault Reserve & Claim Button -->
+                    <div class="flex items-center gap-1 bg-teal-950/40 rounded px-1.5 py-0.5 border border-teal-500/20 ml-1">
+                        <span class="text-[9px] font-bold text-teal-300">Cryo: <span id="hud-cryo-stock" class="text-white">0</span></span>
+                        <button id="cryo-claim-btn" class="bg-teal-700 hover:bg-teal-600 text-white font-bold text-[8px] px-1 rounded cursor-pointer transition-all active:scale-90 select-none">CLAIM</button>
+                    </div>
+                </div>
+
+                <!-- Colony Morale & Population Badge -->
+                <div class="blur-panel rounded-xl px-4 py-2 flex items-center gap-3 shadow-2xl border-emerald-500/30 text-xs transition-all duration-300 ml-3">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-users text-emerald-400"></i>
+                        <div class="flex flex-col">
+                            <span class="text-[9px] text-emerald-400/90 font-bold uppercase tracking-wider">COLONISTS</span>
+                            <span class="orbitron font-bold text-white text-xs"><span id="hud-pop-val">10</span>/<span id="hud-pop-max">10</span></span>
+                        </div>
+                    </div>
+                    <div class="h-5 w-[1px] bg-emerald-500/20"></div>
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-face-smile text-amber-400"></i>
+                        <div class="flex flex-col">
+                            <span class="text-[9px] text-amber-400/90 font-bold uppercase tracking-wider">MORALE</span>
+                            <span id="hud-morale-val" class="orbitron font-bold text-amber-400 text-xs">95% ★</span>
+                        </div>
+                    </div>
+                    <div class="h-5 w-[1px] bg-emerald-500/20"></div>
+                    <div class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-microchip text-cyan-400"></i>
+                        <div class="flex flex-col">
+                            <span class="text-[9px] text-cyan-400/90 font-bold uppercase tracking-wider">SCIENCE</span>
+                            <span id="hud-sp-val" class="orbitron font-bold text-cyan-300 text-xs">0 SP</span>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Biome Selector Panel -->
-            <div id="biome-container" class="blur-panel rounded-xl px-4 py-2.5 flex items-center gap-3 shadow-2xl ml-4 transition-all duration-300">
-                <span class="text-xs text-emerald-500 uppercase tracking-widest block font-semibold"><i class="fa-solid fa-map mr-1"></i> Biome</span>
-                <select id="biome-select" class="bg-black/90 text-emerald-400 font-bold border border-emerald-500/30 rounded px-2 py-1 text-xs focus:outline-none focus:border-emerald-400 cursor-pointer">
-                    <option value="jungle">Biolum Jungle</option>
-                    <option value="volcanic">Volcanic Ashlands</option>
-                    <option value="europa">Europa Ice-Shell</option>
-                    <option value="venus">Venusian Wasteland</option>
-                    <option value="mars">Martian Canyons</option>
-                    <option value="backrooms">The Backrooms</option>
-                </select>
+            <!-- Campaign Sector Badge (Replaces Map Selector Dropdown) -->
+            <div id="campaign-sector-badge" class="blur-panel rounded-xl px-4 py-2 flex items-center gap-3 shadow-2xl ml-4 transition-all duration-300 border-emerald-500/40">
+                <span class="text-xs text-emerald-500 uppercase tracking-widest block font-semibold">
+                    <i class="fa-solid fa-tree text-emerald-400 mr-1.5"></i> SECTOR 1: JUNGLE
+                </span>
+                <span class="bg-emerald-950/80 border border-emerald-500/40 rounded px-2.5 py-0.5 text-xs font-bold text-white orbitron">
+                    Landing on Acheron Prime
+                </span>
             </div>
 
             <!-- Campaign Selector Panel -->
@@ -1156,6 +1220,76 @@
                             </div>
                             <span class="text-xs text-yellow-400 font-bold"><i class="fa-solid fa-coins mr-0.5"></i>180¢</span>
                         </div>
+
+                        <!-- Option 22: O2 Bio-Scrubber Array -->
+                        <div id="build-o2_scrubber" class="build-card rounded-lg px-3 py-2 flex items-center justify-between border border-transparent hover:border-cyan-500/40 hover:bg-cyan-950/40 cursor-pointer transition-all active:scale-98">
+                            <div class="flex items-center gap-3">
+                                <div class="bg-cyan-950/80 border border-cyan-500/40 rounded-lg w-8 h-8 flex items-center justify-center text-cyan-400">
+                                    <i class="fa-solid fa-wind text-sm"></i>
+                                </div>
+                                <div class="flex flex-col">
+                                    <span class="orbitron font-bold text-white text-xs tracking-wide">O2 BIO-SCRUBBER</span>
+                                    <span class="text-[9px] text-cyan-400/70">Purifies atmosphere, regenerating Oxygen life support</span>
+                                </div>
+                            </div>
+                            <span class="text-xs text-yellow-400 font-bold"><i class="fa-solid fa-coins mr-0.5"></i>110¢</span>
+                        </div>
+
+                        <!-- Option 23: Thermal Climate Regulator -->
+                        <div id="build-climate_regulator" class="build-card rounded-lg px-3 py-2 flex items-center justify-between border border-transparent hover:border-orange-500/40 hover:bg-orange-950/40 cursor-pointer transition-all active:scale-98">
+                            <div class="flex items-center gap-3">
+                                <div class="bg-orange-950/80 border border-orange-500/40 rounded-lg w-8 h-8 flex items-center justify-center text-orange-400">
+                                    <i class="fa-solid fa-temperature-half text-sm"></i>
+                                </div>
+                                <div class="flex flex-col">
+                                    <span class="orbitron font-bold text-white text-xs tracking-wide">CLIMATE REGULATOR</span>
+                                    <span class="text-[9px] text-orange-400/70">Stabilizes extreme biome temperature toward +20°C</span>
+                                </div>
+                            </div>
+                            <span class="text-xs text-yellow-400 font-bold"><i class="fa-solid fa-coins mr-0.5"></i>120¢</span>
+                        </div>
+
+                        <!-- Option 24: Hydroponic Greenhouse Sphere -->
+                        <div id="build-hydroponic_sphere" class="build-card rounded-lg px-3 py-2 flex items-center justify-between border border-transparent hover:border-emerald-500/40 hover:bg-emerald-950/40 cursor-pointer transition-all active:scale-98">
+                            <div class="flex items-center gap-3">
+                                <div class="bg-emerald-950/80 border border-emerald-500/40 rounded-lg w-8 h-8 flex items-center justify-center text-emerald-400">
+                                    <i class="fa-solid fa-sun-plant-wilt text-sm"></i>
+                                </div>
+                                <div class="flex flex-col">
+                                    <span class="orbitron font-bold text-white text-xs tracking-wide">HYDROPONIC SPHERE</span>
+                                    <span class="text-[9px] text-emerald-400/70">Generates Food & O2 + harvestable food crops</span>
+                                </div>
+                            </div>
+                            <span class="text-xs text-yellow-400 font-bold"><i class="fa-solid fa-coins mr-0.5"></i>140¢</span>
+                        </div>
+
+                        <!-- Option 25: Lead Radiation Deflector -->
+                        <div id="build-radiation_deflector" class="build-card rounded-lg px-3 py-2 flex items-center justify-between border border-transparent hover:border-purple-500/40 hover:bg-purple-950/40 cursor-pointer transition-all active:scale-98">
+                            <div class="flex items-center gap-3">
+                                <div class="bg-purple-950/80 border border-purple-500/40 rounded-lg w-8 h-8 flex items-center justify-center text-purple-400">
+                                    <i class="fa-solid fa-radiation text-sm"></i>
+                                </div>
+                                <div class="flex flex-col">
+                                    <span class="orbitron font-bold text-white text-xs tracking-wide">LEAD DEFLECTOR</span>
+                                    <span class="text-[9px] text-purple-400/70">Blocks cosmic radiation & buffs nearby tower range +15%</span>
+                                </div>
+                            </div>
+                            <span class="text-xs text-yellow-400 font-bold"><i class="fa-solid fa-coins mr-0.5"></i>150¢</span>
+                        </div>
+
+                        <!-- Option 26: Cryo Storage Vault -->
+                        <div id="build-cryo_vault" class="build-card rounded-lg px-3 py-2 flex items-center justify-between border border-transparent hover:border-teal-500/40 hover:bg-teal-950/40 cursor-pointer transition-all active:scale-98">
+                            <div class="flex items-center gap-3">
+                                <div class="bg-teal-950/80 border border-teal-500/40 rounded-lg w-8 h-8 flex items-center justify-center text-teal-400">
+                                    <i class="fa-solid fa-box-archive text-sm"></i>
+                                </div>
+                                <div class="flex flex-col">
+                                    <span class="orbitron font-bold text-white text-xs tracking-wide">CRYO STORAGE VAULT</span>
+                                    <span class="text-[9px] text-teal-400/70">Emergency depot storing stockpiled Food, Water & O2</span>
+                                </div>
+                            </div>
+                            <span class="text-xs text-yellow-400 font-bold"><i class="fa-solid fa-coins mr-0.5"></i>130¢</span>
+                        </div>
                         </div>
                 </div>
 
@@ -1215,7 +1349,8 @@
             TOWER: 2,
             BASE: 3,
             SPAWN: 4,
-            LAKE: 5
+            LAKE: 5,
+            METEOR: 6
         };
 
         const BASE_COORD = { x: 20, z: 20 };
@@ -1247,6 +1382,15 @@
             food: 100,
             water: 100,
             power: 100,
+            oxygen: 100,
+            temperature: 20,
+            radiation: 0,
+            cryoReserves: 0,
+            population: 10,
+            maxPopulation: 10,
+            morale: 95,
+            sciencePoints: 0,
+            activeWeather: 'clear',
             collectedFood: 0,
             difficulty: 'normal',
             graphicsQuality: 'medium'
@@ -6128,6 +6272,26 @@
             greenhouse: {
                 base: { cost: 180, damage: 0, range: 0, fireRate: 0, projectileSpeed: 0, upgradeCost: 130, color: 0xec4899, bulletColor: 0xf472b6 },
                 upgraded: { damage: 0, range: 0, fireRate: 0, projectileSpeed: 0, color: 0xbe185d, bulletColor: 0xf9a8d4 }
+            },
+            o2_scrubber: {
+                base: { cost: 110, damage: 0, range: 4.0, fireRate: 0, projectileSpeed: 0, upgradeCost: 80, color: 0x06b6d4, bulletColor: 0x22d3ee },
+                upgraded: { damage: 0, range: 6.0, fireRate: 0, projectileSpeed: 0, color: 0x0891b2, bulletColor: 0x67e8f9 }
+            },
+            climate_regulator: {
+                base: { cost: 120, damage: 0, range: 5.0, fireRate: 0, projectileSpeed: 0, upgradeCost: 85, color: 0xea580c, bulletColor: 0xf97316 },
+                upgraded: { damage: 0, range: 7.0, fireRate: 0, projectileSpeed: 0, color: 0xc2410c, bulletColor: 0xfb923c }
+            },
+            hydroponic_sphere: {
+                base: { cost: 140, damage: 0, range: 3.5, fireRate: 0, projectileSpeed: 0, upgradeCost: 90, color: 0x16a34a, bulletColor: 0x4ade80 },
+                upgraded: { damage: 0, range: 5.0, fireRate: 0, projectileSpeed: 0, color: 0x15803d, bulletColor: 0x86efac }
+            },
+            radiation_deflector: {
+                base: { cost: 150, damage: 0, range: 6.0, fireRate: 0, projectileSpeed: 0, upgradeCost: 100, color: 0x9333ea, bulletColor: 0xc084fc },
+                upgraded: { damage: 0, range: 8.0, fireRate: 0, projectileSpeed: 0, color: 0x7e22ce, bulletColor: 0xe879f9 }
+            },
+            cryo_vault: {
+                base: { cost: 130, damage: 0, range: 0, fireRate: 0, projectileSpeed: 0, upgradeCost: 90, color: 0x0d9488, bulletColor: 0x2dd4bf },
+                upgraded: { damage: 0, range: 0, fireRate: 0, projectileSpeed: 0, color: 0x0f766e, bulletColor: 0x5eead4 }
             }
         };
     </script>
@@ -8031,6 +8195,10 @@
             die() {
                 gameState.score += Math.round(15 * this.levelScalar);
                 gameState.gold += ENEMY_SPECS.goldReward;
+                if (window.CampaignManager && window.CampaignManager.isActive) {
+                    window.CampaignManager.onEnemyKilled('scarab');
+                    window.CampaignManager.onGoldEarned(ENEMY_SPECS.goldReward);
+                }
                 updateStatsUI();
                 particles.spawnExplosion(this.position, 0x38bdf8, 25);
                 audio.playExplosion();
@@ -8276,6 +8444,10 @@
             die() {
                 gameState.score += Math.round(10 * this.levelScalar);
                 gameState.gold += 8;
+                if (window.CampaignManager && window.CampaignManager.isActive) {
+                    window.CampaignManager.onEnemyKilled('ant');
+                    window.CampaignManager.onGoldEarned(8);
+                }
                 updateStatsUI();
                 particles.spawnExplosion(this.position, 0xf97316, 15);
                 audio.playExplosion();
@@ -8493,6 +8665,10 @@
             die() {
                 gameState.score += Math.round(30 * this.levelScalar);
                 gameState.gold += ENEMY_SPECS.goldReward * 2;
+                if (window.CampaignManager && window.CampaignManager.isActive) {
+                    window.CampaignManager.onEnemyKilled('golem');
+                    window.CampaignManager.onGoldEarned(ENEMY_SPECS.goldReward * 2);
+                }
                 updateStatsUI();
                 particles.spawnExplosion(this.position, 0xea580c, 30);
                 audio.playExplosion();
@@ -8720,6 +8896,10 @@
             die() {
                 gameState.score += Math.round(10 * this.levelScalar);
                 gameState.gold += ENEMY_SPECS.goldReward;
+                if (window.CampaignManager && window.CampaignManager.isActive) {
+                    window.CampaignManager.onEnemyKilled('wasp');
+                    window.CampaignManager.onGoldEarned(ENEMY_SPECS.goldReward);
+                }
                 updateStatsUI();
                 particles.spawnExplosion(this.position, 0xfacc15, 20);
                 audio.playExplosion();
@@ -8959,6 +9139,10 @@
             die() {
                 gameState.score += Math.round(40 * this.levelScalar);
                 gameState.gold += ENEMY_SPECS.goldReward * 1.5;
+                if (window.CampaignManager && window.CampaignManager.isActive) {
+                    window.CampaignManager.onEnemyKilled('carrier');
+                    window.CampaignManager.onGoldEarned(ENEMY_SPECS.goldReward * 1.5);
+                }
                 updateStatsUI();
                 particles.spawnExplosion(this.position, 0x86198f, 35);
                 audio.playExplosion();
@@ -9188,6 +9372,10 @@
             die() {
                 gameState.score += Math.round(20 * this.levelScalar);
                 gameState.gold += 18;
+                if (window.CampaignManager && window.CampaignManager.isActive) {
+                    window.CampaignManager.onEnemyKilled('ufo');
+                    window.CampaignManager.onGoldEarned(18);
+                }
                 updateStatsUI();
                 particles.spawnExplosion(this.position, 0xa855f7, 30);
                 audio.playExplosion();
@@ -9410,6 +9598,10 @@
             die() {
                 gameState.score += Math.round(18 * this.levelScalar);
                 gameState.gold += 15;
+                if (window.CampaignManager && window.CampaignManager.isActive) {
+                    window.CampaignManager.onEnemyKilled('stealth');
+                    window.CampaignManager.onGoldEarned(15);
+                }
                 updateStatsUI();
                 particles.spawnExplosion(this.position, 0xc084fc, 18);
                 audio.playExplosion();
@@ -9621,6 +9813,10 @@
             die() {
                 gameState.score += Math.round(30 * this.levelScalar);
                 gameState.gold += 30; // heavy reward
+                if (window.CampaignManager && window.CampaignManager.isActive) {
+                    window.CampaignManager.onEnemyKilled('ram');
+                    window.CampaignManager.onGoldEarned(30);
+                }
                 particles.spawnExplosion(this.position, 0xeab308, 35);
                 audio.playExplosion();
                 this.cleanup();
@@ -9810,6 +10006,10 @@
             die() {
                 gameState.score += Math.round(15 * this.levelScalar);
                 gameState.gold += 10;
+                if (window.CampaignManager && window.CampaignManager.isActive) {
+                    window.CampaignManager.onEnemyKilled('scout');
+                    window.CampaignManager.onGoldEarned(10);
+                }
                 updateStatsUI();
                 particles.spawnExplosion(this.position, 0x22c55e, 18);
                 audio.playExplosion();
@@ -10282,13 +10482,31 @@
             if (interactiveHits.length > 0) {
                 let hitObj = interactiveHits[0].object;
                 let topObj = hitObj;
-                while (topObj && !topObj.userData.isPolyplant && !topObj.userData.isLake) {
+                while (topObj && !topObj.userData.isPolyplant && !topObj.userData.isLake && !topObj.userData.isMeteor) {
                     topObj = topObj.parent;
                 }
 
                 // Fallback check on hitObj itself
-                if (hitObj.userData.isLake) {
+                if (hitObj.userData.isLake || hitObj.userData.isMeteor) {
                     topObj = hitObj;
+                }
+
+                if (topObj && topObj.userData.isMeteor) {
+                    const gx = topObj.userData.gridX;
+                    const gz = topObj.userData.gridZ;
+                    grid[gx][gz] = CELL_TYPES.EMPTY;
+                    scene.remove(topObj);
+                    const idx = interactiveTargets.indexOf(topObj);
+                    if (idx !== -1) interactiveTargets.splice(idx, 1);
+
+                    gameState.gold += 200;
+                    gameState.sciencePoints = (gameState.sciencePoints || 0) + 50;
+                    window.updateSurvivalHUD();
+                    updateStatsUI();
+                    audio.playBuild();
+                    particles.spawnExplosion(topObj.position, 0xf59e0b, 20);
+                    showToast("Harvested Starlight Mineral Meteor Node! (+200¢ Biolum, +50 SP Science)", "amber");
+                    return;
                 }
 
                 if (topObj) {
@@ -10497,6 +10715,9 @@
 
             // Place Tower
             gameState.gold -= cost;
+            if (window.CampaignManager && window.CampaignManager.isActive) {
+                window.CampaignManager.onGoldSpent(cost);
+            }
             grid[x][z] = CELL_TYPES.TOWER;
             
             console.log(`[Build] instantiating SporeTower...`);
@@ -10509,6 +10730,9 @@
                 newTower = new SporeTower(x, z, activeBuildType);
             }
             towers.push(newTower);
+            if (window.CampaignManager && window.CampaignManager.isActive) {
+                window.CampaignManager.onTowerBuilt(newTower);
+            }
 
             // Recompute real-time map distance field
             computeSDF();
@@ -11160,7 +11384,7 @@
            ========================================== */
         function updateStatsUI() {
             document.getElementById('health-value').innerText = gameState.health;
-            document.getElementById('gold-value').innerText = gameState.gold;
+            document.getElementById('gold-value').innerText = Math.floor(gameState.gold);
             document.getElementById('wave-value').innerText = gameState.wave;
             document.getElementById('score-value').innerText = String(gameState.score).padStart(5, '0');
 
@@ -11207,7 +11431,12 @@
             atmos_generator: document.getElementById('build-atmos_generator'),
             hab_module: document.getElementById('build-hab_module'),
             sensor_array: document.getElementById('build-sensor_array'),
-            greenhouse: document.getElementById('build-greenhouse')
+            greenhouse: document.getElementById('build-greenhouse'),
+            o2_scrubber: document.getElementById('build-o2_scrubber'),
+            climate_regulator: document.getElementById('build-climate_regulator'),
+            hydroponic_sphere: document.getElementById('build-hydroponic_sphere'),
+            radiation_deflector: document.getElementById('build-radiation_deflector'),
+            cryo_vault: document.getElementById('build-cryo_vault')
         };
 
         const dropdown = document.getElementById('construct-dropdown');
@@ -11240,67 +11469,9 @@
         });
 
         function showCampaignSelector() {
-            if (!window.CampaignManager) return;
-            window.CampaignManager.init();
-
-            const modal = document.createElement('div');
-            modal.id = 'campaign-selector-modal';
-            modal.className = "absolute inset-0 z-50 flex flex-col justify-center items-center bg-black/90 pointer-events-auto p-4";
-            
-            let missionsHTML = '';
-            window.CampaignManager.missions.forEach((m, idx) => {
-                const isUnlocked = idx <= window.CampaignManager.unlockedMissionIndex;
-                const activeClass = isUnlocked 
-                    ? "bg-emerald-950/40 hover:bg-emerald-900/60 border-emerald-500/40 cursor-pointer" 
-                    : "bg-zinc-950/20 border-zinc-800 text-zinc-600 cursor-not-allowed opacity-50";
-                
-                missionsHTML += `
-                    <div data-index="${idx}" class="mission-card border rounded-xl p-4 flex justify-between items-center transition-all ${activeClass} mb-3 last:mb-0">
-                        <div class="flex flex-col gap-1">
-                            <span class="orbitron text-[10px] tracking-widest uppercase font-black text-emerald-400">Level ${m.id} - ${m.biome.toUpperCase()} SECTOR</span>
-                            <span class="text-base font-bold text-white">${m.name}</span>
-                            <span class="text-[10px] text-white/60 max-w-sm">${m.description.substring(0, 85)}...</span>
-                        </div>
-                        <div class="flex items-center gap-3">
-                            ${isUnlocked 
-                                ? `<button class="start-mission-btn px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-black font-black orbitron text-xs rounded-lg transition-all active:scale-95">LAUNCH</button>` 
-                                : `<i class="fa-solid fa-lock text-sm text-zinc-500 mr-2"></i>`
-                            }
-                        </div>
-                    </div>
-                `;
-            });
-
-            modal.innerHTML = `
-                <div class="orbitron text-xs font-black tracking-widest text-emerald-500 uppercase mb-2">Planetary Operations</div>
-                <div class="orbitron text-3xl font-black tracking-wider text-white glow-text-green mb-6 uppercase text-center">Space Colony Odyssey</div>
-                
-                <div class="blur-panel rounded-xl p-6 w-full max-w-lg space-y-4 max-h-[85vh] overflow-y-auto">
-                    <div class="space-y-3">
-                        ${missionsHTML}
-                    </div>
-
-                    <div class="h-[1px] bg-emerald-500/20 my-4"></div>
-                    <button id="selector-close" class="w-full py-2.5 bg-transparent hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold orbitron text-xs rounded-xl transition-all active:scale-95">CLOSE MENU</button>
-                </div>
-            `;
-            document.body.appendChild(modal);
-
-            document.getElementById('selector-close').addEventListener('click', () => {
-                modal.remove();
-            });
-
-            const cards = modal.querySelectorAll('.mission-card');
-            cards.forEach(card => {
-                const idx = parseInt(card.getAttribute('data-index'), 10);
-                const isUnlocked = idx <= window.CampaignManager.unlockedMissionIndex;
-                if (!isUnlocked) return;
-
-                card.addEventListener('click', () => {
-                    modal.remove();
-                    window.CampaignManager.showBriefing(idx);
-                });
-            });
+            if (window.CampaignManager) {
+                window.CampaignManager.showCampaignSelector();
+            }
         }
 
         const campaignBtn = document.getElementById('campaign-select-btn');
@@ -11308,17 +11479,6 @@
             campaignBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 showCampaignSelector();
-            });
-        }
-
-        // Biome Selector dropdown event binding
-        const biomeSelect = document.getElementById('biome-select');
-        if (biomeSelect) {
-            biomeSelect.addEventListener('change', (e) => {
-                loadBiome(e.target.value);
-            });
-            biomeSelect.addEventListener('click', (e) => {
-                e.stopPropagation();
             });
         }
 
@@ -11353,7 +11513,12 @@
                 atmos_generator: { active: 'border-green-500 bg-green-950/60', hover: 'hover:border-green-500/40 hover:bg-green-950/40' },
                 hab_module: { active: 'border-slate-400 bg-slate-900/60', hover: 'hover:border-slate-400/40 hover:bg-slate-900/40' },
                 sensor_array: { active: 'border-indigo-500 bg-indigo-950/60', hover: 'hover:border-indigo-500/40 hover:bg-indigo-950/40' },
-                greenhouse: { active: 'border-pink-500 bg-pink-950/60', hover: 'hover:border-pink-500/40 hover:bg-pink-950/40' }
+                greenhouse: { active: 'border-pink-500 bg-pink-950/60', hover: 'hover:border-pink-500/40 hover:bg-pink-950/40' },
+                o2_scrubber: { active: 'border-cyan-500 bg-cyan-950/60', hover: 'hover:border-cyan-500/40 hover:bg-cyan-950/40' },
+                climate_regulator: { active: 'border-orange-500 bg-orange-950/60', hover: 'hover:border-orange-500/40 hover:bg-orange-950/40' },
+                hydroponic_sphere: { active: 'border-emerald-500 bg-emerald-950/60', hover: 'hover:border-emerald-500/40 hover:bg-emerald-950/40' },
+                radiation_deflector: { active: 'border-purple-500 bg-purple-950/60', hover: 'hover:border-purple-500/40 hover:bg-purple-950/40' },
+                cryo_vault: { active: 'border-teal-500 bg-teal-950/60', hover: 'hover:border-teal-500/40 hover:bg-teal-950/40' }
             };
 
             // Update UI Card classes
@@ -11435,6 +11600,14 @@
             const powerValEl = document.getElementById('hud-power-val');
             const powerBarEl = document.getElementById('hud-power-bar');
 
+            const o2ValEl = document.getElementById('hud-o2-val');
+            const o2BarEl = document.getElementById('hud-o2-bar');
+            const tempValEl = document.getElementById('hud-temp-val');
+            const tempBarEl = document.getElementById('hud-temp-bar');
+            const radValEl = document.getElementById('hud-rad-val');
+            const radBarEl = document.getElementById('hud-rad-bar');
+            const cryoStockEl = document.getElementById('hud-cryo-stock');
+
             if (foodValEl) foodValEl.innerText = `${Math.round(gameState.food)}%`;
             if (foodBarEl) foodBarEl.style.width = `${gameState.food}%`;
             if (foodStockEl) foodStockEl.innerText = gameState.collectedFood;
@@ -11442,6 +11615,38 @@
             if (waterBarEl) waterBarEl.style.width = `${gameState.water}%`;
             if (powerValEl) powerValEl.innerText = `${Math.round(gameState.power)}%`;
             if (powerBarEl) powerBarEl.style.width = `${gameState.power}%`;
+
+            if (o2ValEl) o2ValEl.innerText = `${Math.round(gameState.oxygen || 100)}%`;
+            if (o2BarEl) o2BarEl.style.width = `${gameState.oxygen || 100}%`;
+
+            if (tempValEl) {
+                const roundedTemp = Math.round(gameState.temperature || 20);
+                tempValEl.innerText = `${roundedTemp > 0 ? '+' : ''}${roundedTemp}°C`;
+                tempValEl.className = roundedTemp < -10 ? 'orbitron text-cyan-300' : roundedTemp > 30 ? 'orbitron text-red-400' : 'orbitron text-emerald-400';
+            }
+            if (tempBarEl) {
+                const tempPct = Math.min(100, Math.max(0, ((gameState.temperature || 20) + 50)));
+                tempBarEl.style.width = `${tempPct}%`;
+            }
+
+            if (radValEl) radValEl.innerText = `${Math.round(gameState.radiation || 0)} RAD`;
+            if (radBarEl) radBarEl.style.width = `${gameState.radiation || 0}%`;
+
+            if (cryoStockEl) cryoStockEl.innerText = gameState.cryoReserves || 0;
+
+            const popValEl = document.getElementById('hud-pop-val');
+            const popMaxEl = document.getElementById('hud-pop-max');
+            const moraleValEl = document.getElementById('hud-morale-val');
+            const spValEl = document.getElementById('hud-sp-val');
+
+            if (popValEl) popValEl.innerText = gameState.population || 10;
+            if (popMaxEl) popMaxEl.innerText = gameState.maxPopulation || 10;
+            if (moraleValEl) {
+                const mor = gameState.morale || 95;
+                moraleValEl.innerText = `${mor}% ${mor >= 80 ? '★' : ''}`;
+                moraleValEl.className = mor >= 80 ? 'orbitron font-bold text-amber-400 text-xs' : mor >= 50 ? 'orbitron font-bold text-yellow-300 text-xs' : 'orbitron font-bold text-red-400 text-xs';
+            }
+            if (spValEl) spValEl.innerText = `${Math.round(gameState.sciencePoints || 0)} SP`;
         };
 
         const eatBtn = document.getElementById('eat-btn');
@@ -11459,6 +11664,153 @@
                 }
             });
         }
+
+        const o2PurgeBtn = document.getElementById('o2-purge-btn');
+        if (o2PurgeBtn) {
+            o2PurgeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (gameState.gold >= 30) {
+                    gameState.gold -= 30;
+                    gameState.oxygen = Math.min(100, (gameState.oxygen || 0) + 40);
+                    window.updateSurvivalHUD();
+                    updateStatsUI();
+                    audio.playBuild();
+                    showToast("Emergency Oxygen Purge Activated! (+40% O2)", "cyan");
+                } else {
+                    showToast("Need 30 Biolum Credits for O2 Purge!", "yellow");
+                }
+            });
+        }
+
+        const tempBurstBtn = document.getElementById('temp-burst-btn');
+        if (tempBurstBtn) {
+            tempBurstBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (gameState.gold >= 35) {
+                    gameState.gold -= 35;
+                    gameState.temperature = 20;
+                    window.updateSurvivalHUD();
+                    updateStatsUI();
+                    audio.playBuild();
+                    showToast("Thermal Burst Stabilized Core Temperature to +20°C!", "orange");
+                } else {
+                    showToast("Need 35 Biolum Credits for Thermal Burst!", "yellow");
+                }
+            });
+        }
+
+        const cryoClaimBtn = document.getElementById('cryo-claim-btn');
+        if (cryoClaimBtn) {
+            cryoClaimBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (gameState.cryoReserves > 0) {
+                    gameState.cryoReserves--;
+                    gameState.food = 100;
+                    gameState.water = 100;
+                    gameState.oxygen = 100;
+                    window.updateSurvivalHUD();
+                    audio.playBuild();
+                    showToast("Cryo Vault Emergency Pack Consumed! (Full Food/Water/O2 Recovery)", "teal");
+                } else {
+                    showToast("No Cryo Reserve Packs available! Build a Cryo Vault.", "yellow");
+                }
+            });
+        }
+
+        window.WeatherManager = {
+            activeWeather: 'clear',
+            timer: 0,
+            duration: 0,
+
+            update(dt) {
+                if (gameState.isGameOver || gameState.inMenu) return;
+                
+                this.timer += dt;
+                if (this.duration > 0) {
+                    this.duration -= dt;
+                    if (this.duration <= 0) {
+                        this.setWeather('clear');
+                        showToast("Planetary Disaster Cleared. Atmospheric conditions returning to normal.", "green");
+                    }
+                } else if (this.timer >= 50.0) {
+                    this.timer = 0;
+                    if (Math.random() < 0.65) {
+                        const events = ['acid_rain', 'solar_flare', 'blizzard', 'meteor_shower'];
+                        const selected = events[Math.floor(Math.random() * events.length)];
+                        this.triggerDisaster(selected);
+                    }
+                }
+
+                // Weather gameplay impacts
+                if (this.activeWeather === 'acid_rain') {
+                    towers.forEach(t => {
+                        if (t.type !== 'radiation_deflector' && t.type !== 'hab_module' && Math.random() < 0.05) {
+                            particles.spawnExplosion(t.position, 0xa3e635, 2);
+                        }
+                    });
+                } else if (this.activeWeather === 'blizzard') {
+                    gameState.temperature = Math.max(-50, (gameState.temperature || 20) - 2.5 * dt);
+                }
+            },
+
+            triggerDisaster(type) {
+                this.activeWeather = type;
+                gameState.activeWeather = type;
+                this.duration = 22.0;
+                if (typeof audio !== 'undefined' && audio.playBaseDamage) audio.playBaseDamage();
+
+                if (type === 'acid_rain') {
+                    showToast("⚠️ ACID RAIN STORM DETECTED! Corrosive atmospheric precipitation incoming!", "yellow");
+                } else if (type === 'solar_flare') {
+                    showToast("⚡ IONIZING SOLAR EMP FLARE! Electronics stunned; Tesla Pylons supercharged!", "amber");
+                    towers.forEach(t => {
+                        if (t.type === 'tesla') {
+                            t.disabledTimer = 0;
+                            particles.spawnExplosion(t.position, 0x60a5fa, 20);
+                        } else if (t.specs && t.specs.damage > 0) {
+                            t.disabledTimer = 5.0;
+                        }
+                    });
+                } else if (type === 'blizzard') {
+                    showToast("❄️ SUB-ZERO BLIZZARD ALERT! Temperatures plunging down to -50°C!", "cyan");
+                } else if (type === 'meteor_shower') {
+                    showToast("☄️ METEOR SHRAPNEL SHOWER! Impacting planetary surface terrain!", "red");
+                    this.spawnMeteors(3);
+                }
+                window.updateSurvivalHUD();
+            },
+
+            setWeather(w) {
+                this.activeWeather = w;
+                gameState.activeWeather = w;
+            },
+
+            spawnMeteors(count) {
+                for (let i = 0; i < count; i++) {
+                    const rx = Math.floor(Math.random() * (GRID_SIZE - 4)) + 2;
+                    const rz = Math.floor(Math.random() * (GRID_SIZE - 4)) + 2;
+                    if (grid[rx][rz] === CELL_TYPES.EMPTY) {
+                        grid[rx][rz] = CELL_TYPES.METEOR;
+                        const worldPos = gridToWorld(rx, rz);
+                        
+                        // Create 3D Starlight Ore mesh
+                        const oreGeo = new THREE.DodecahedronGeometry(0.5, 1);
+                        const oreMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.8, roughness: 0.2 });
+                        const oreMesh = new THREE.Mesh(oreGeo, oreMat);
+                        oreMesh.position.set(worldPos.x, 0.4, worldPos.z);
+                        oreMesh.userData = { isMeteor: true, gridX: rx, gridZ: rz };
+                        scene.add(oreMesh);
+                        interactiveTargets.push(oreMesh);
+
+                        // Crash explosion FX
+                        setTimeout(() => {
+                            particles.spawnExplosion(oreMesh.position, 0xf97316, 25);
+                            audio.playBaseDamage();
+                        }, 400);
+                    }
+                }
+            }
+        };
 
         document.getElementById('upgrade-btn').addEventListener('click', (e) => {
             e.stopPropagation();
@@ -14007,6 +14359,38 @@
                 gameState.water = Math.max(0, gameState.water - 0.12 * dt);
                 gameState.power = Math.max(0, gameState.power - 0.06 * dt);
 
+                // Population & Morale Calculations
+                const habCount = towers.filter(t => (t.type === 'hab_module' || t.type === 'atmos_generator') && t.disabledTimer <= 0).length;
+                gameState.maxPopulation = 10 + habCount * 10;
+
+                if (gameState.food > 40 && gameState.water > 40 && (gameState.oxygen || 100) > 40 && gameState.population < gameState.maxPopulation) {
+                    gameState.popGrowthTimer = (gameState.popGrowthTimer || 0) + dt;
+                    if (gameState.popGrowthTimer >= 20.0) {
+                        gameState.popGrowthTimer = 0;
+                        gameState.population++;
+                        showToast("New colonist arrived at the outpost! (+1 Population)", "emerald");
+                    }
+                }
+
+                // Morale formula
+                const avgStats = ((gameState.food || 100) + (gameState.water || 100) + (gameState.power || 100) + (gameState.oxygen || 100)) / 4;
+                const tempPenalty = Math.abs((gameState.temperature || 20) - 20) * 0.6;
+                const radPenalty = (gameState.radiation || 0) * 0.4;
+                gameState.morale = Math.max(0, Math.min(100, Math.round(avgStats - tempPenalty - radPenalty)));
+
+                // Colonist productivity: Taxes & Science Data
+                const morMult = gameState.morale >= 80 ? 1.25 : gameState.morale < 40 ? 0.5 : 1.0;
+                gameState.gold += (gameState.population || 10) * 0.4 * morMult * dt;
+                gameState.sciencePoints = (gameState.sciencePoints || 0) + (gameState.population || 10) * 0.15 * morMult * dt;
+
+                // High Morale Efficiency Buff
+                window.moraleFireRateBuff = gameState.morale >= 80 ? 0.8 : gameState.morale < 40 ? 1.25 : 1.0;
+
+                // Weather Disaster Manager loop
+                if (window.WeatherManager) {
+                    window.WeatherManager.update(dt);
+                }
+
                 // Automated replenish from structures
                 towers.forEach(t => {
                     if (t.disabledTimer > 0) return;
@@ -14022,6 +14406,32 @@
                         gameState.food = Math.min(100, gameState.food + (t.level === 2 ? 0.3 : 0.15) * dt);
                         gameState.water = Math.min(100, gameState.water + (t.level === 2 ? 0.4 : 0.2) * dt);
                         gameState.power = Math.min(100, gameState.power + (t.level === 2 ? 0.2 : 0.1) * dt);
+                    } else if (t.type === 'o2_scrubber') {
+                        gameState.oxygen = Math.min(100, (gameState.oxygen || 0) + (t.level === 2 ? 1.5 : 0.8) * dt);
+                    } else if (t.type === 'climate_regulator') {
+                        const target = 20;
+                        const pull = (t.level === 2 ? 2.5 : 1.2) * dt;
+                        if (gameState.temperature < target) gameState.temperature = Math.min(target, gameState.temperature + pull);
+                        else if (gameState.temperature > target) gameState.temperature = Math.max(target, gameState.temperature - pull);
+                    } else if (t.type === 'hydroponic_sphere') {
+                        gameState.food = Math.min(100, gameState.food + (t.level === 2 ? 1.0 : 0.6) * dt);
+                        gameState.oxygen = Math.min(100, (gameState.oxygen || 0) + (t.level === 2 ? 0.8 : 0.4) * dt);
+                        
+                        t._cropTimer = (t._cropTimer || 0) + dt;
+                        if (t._cropTimer >= 25.0) {
+                            t._cropTimer = 0;
+                            gameState.collectedFood++;
+                            showToast("Hydroponic Sphere harvested Polyplant Crops! (+1 Stock)", "green");
+                        }
+                    } else if (t.type === 'radiation_deflector') {
+                        gameState.radiation = Math.max(0, (gameState.radiation || 0) - (t.level === 2 ? 2.0 : 1.0) * dt);
+                    } else if (t.type === 'cryo_vault') {
+                        t._cryoTimer = (t._cryoTimer || 0) + dt;
+                        if (t._cryoTimer >= 30.0) {
+                            t._cryoTimer = 0;
+                            gameState.cryoReserves = (gameState.cryoReserves || 0) + 1;
+                            showToast("Cryo Storage Vault produced Emergency Supply Pack! (+1 Cryo)", "teal");
+                        }
                     }
                 });
 
@@ -14030,15 +14440,23 @@
                     gameState.power = Math.min(100, gameState.power + 1.2 * dt);
                 }
 
-                // If any bar is 0, drain health
-                if (gameState.food <= 0 || gameState.water <= 0 || gameState.power <= 0) {
+                // If any survival bar is depleted or extreme temperatures occur, drain HQ health
+                const isFoodDepleted = gameState.food <= 0;
+                const isWaterDepleted = gameState.water <= 0;
+                const isPowerDepleted = gameState.power <= 0;
+                const isO2Depleted = (gameState.oxygen || 0) <= 0;
+                const isExtremeTemp = (gameState.temperature < -30 || gameState.temperature > 40);
+
+                if (isFoodDepleted || isWaterDepleted || isPowerDepleted || isO2Depleted || isExtremeTemp) {
                     window.survivalDamageTimer = (window.survivalDamageTimer || 0) + dt;
                     if (window.survivalDamageTimer >= 2.0) {
                         window.survivalDamageTimer = 0;
                         gameState.health = Math.max(0, gameState.health - 1);
                         document.getElementById('health-value').innerText = gameState.health;
                         audio.playBaseDamage();
-                        showToast("SURVIVAL HAZARD: HQ INTEGRITY DRAINING!", "red");
+                        
+                        const hazardName = isO2Depleted ? "ASPHYXIATION HAZARD" : isExtremeTemp ? "THERMAL DAMAGE HAZARD" : "SURVIVAL HAZARD";
+                        showToast(`${hazardName}: HQ INTEGRITY DRAINING!`, "red");
                         checkGameOver();
                     }
                     
@@ -14055,7 +14473,11 @@
                     }
                 }
 
-                if (window.updateSurvivalHUD) window.updateSurvivalHUD();
+                window.survivalHUDThrottle = (window.survivalHUDThrottle || 0) + dt;
+                if (window.survivalHUDThrottle >= 0.15) {
+                    window.survivalHUDThrottle = 0;
+                    if (window.updateSurvivalHUD) window.updateSurvivalHUD();
+                }
             }
 
             // Update base auto-defenses

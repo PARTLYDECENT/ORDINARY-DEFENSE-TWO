@@ -3488,8 +3488,35 @@
             updateStatsUI();
             audio.playBuild();
             particles.spawnExplosion(newTower.position, TOWER_SPECS[activeBuildType].base.color, 15);
-            const nameMap = { spore: 'Gatling Turret', laser: 'Railgun Cannon', frost: 'Missile Battery' };
-            showToast(`${nameMap[activeBuildType]} Constructed`, "green");
+            const nameMap = {
+                spore: 'Gatling Turret',
+                laser: 'Railgun Cannon',
+                frost: 'Missile Battery',
+                tesla: 'Tesla Shock Pylon',
+                artillery: 'Plasma Artillery',
+                thermal: 'Thermal Beam Melter',
+                harvester: 'Harvester Bunker',
+                water_pump: 'Water Extractor',
+                generator: 'Solar Generator',
+                stackfarm: 'Stackfarm',
+                drone_factory: 'Drone Factory',
+                supertower: 'Super Tower',
+                argon_harvester: 'Argon Harvester',
+                bio_corroder: 'Bio-Corroder',
+                plasma_obelisk: 'Void Obelisk',
+                chrono_emitter: 'Chrono Emitter',
+                nano_refinery: 'Ore Refinery',
+                atmos_generator: 'Atmos Generator',
+                hab_module: 'Colony Hab',
+                sensor_array: 'Sensor Array',
+                greenhouse: 'Greenhouse',
+                o2_scrubber: 'O2 Bio-Scrubber',
+                climate_regulator: 'Climate Regulator',
+                hydroponic_sphere: 'Hydroponic Sphere',
+                radiation_deflector: 'Lead Deflector',
+                cryo_vault: 'Cryo Storage Vault'
+            };
+            showToast(`${nameMap[activeBuildType] || 'Building'} Constructed`, "green");
             console.log(`[Build] SporeTower successfully placed and initialized.`);
         }
 
@@ -3798,7 +3825,7 @@
            ========================================== */
         function updateStatsUI() {
             document.getElementById('health-value').innerText = gameState.health;
-            document.getElementById('gold-value').innerText = gameState.gold;
+            document.getElementById('gold-value').innerText = Math.floor(gameState.gold);
             document.getElementById('wave-value').innerText = gameState.wave;
             document.getElementById('score-value').innerText = String(gameState.score).padStart(5, '0');
 
@@ -3872,67 +3899,9 @@
         });
 
         function showCampaignSelector() {
-            if (!window.CampaignManager) return;
-            window.CampaignManager.init();
-
-            const modal = document.createElement('div');
-            modal.id = 'campaign-selector-modal';
-            modal.className = "absolute inset-0 z-50 flex flex-col justify-center items-center bg-black/90 pointer-events-auto p-4";
-            
-            let missionsHTML = '';
-            window.CampaignManager.missions.forEach((m, idx) => {
-                const isUnlocked = idx <= window.CampaignManager.unlockedMissionIndex;
-                const activeClass = isUnlocked 
-                    ? "bg-emerald-950/40 hover:bg-emerald-900/60 border-emerald-500/40 cursor-pointer" 
-                    : "bg-zinc-950/20 border-zinc-800 text-zinc-600 cursor-not-allowed opacity-50";
-                
-                missionsHTML += `
-                    <div data-index="${idx}" class="mission-card border rounded-xl p-4 flex justify-between items-center transition-all ${activeClass} mb-3 last:mb-0">
-                        <div class="flex flex-col gap-1">
-                            <span class="orbitron text-[10px] tracking-widest uppercase font-black text-emerald-400">Level ${m.id} - ${m.biome.toUpperCase()} SECTOR</span>
-                            <span class="text-base font-bold text-white">${m.name}</span>
-                            <span class="text-[10px] text-white/60 max-w-sm">${m.description.substring(0, 85)}...</span>
-                        </div>
-                        <div class="flex items-center gap-3">
-                            ${isUnlocked 
-                                ? `<button class="start-mission-btn px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-black font-black orbitron text-xs rounded-lg transition-all active:scale-95">LAUNCH</button>` 
-                                : `<i class="fa-solid fa-lock text-sm text-zinc-500 mr-2"></i>`
-                            }
-                        </div>
-                    </div>
-                `;
-            });
-
-            modal.innerHTML = `
-                <div class="orbitron text-xs font-black tracking-widest text-emerald-500 uppercase mb-2">Planetary Operations</div>
-                <div class="orbitron text-3xl font-black tracking-wider text-white glow-text-green mb-6 uppercase text-center">Space Colony Odyssey</div>
-                
-                <div class="blur-panel rounded-xl p-6 w-full max-w-lg space-y-4 max-h-[85vh] overflow-y-auto">
-                    <div class="space-y-3">
-                        ${missionsHTML}
-                    </div>
-
-                    <div class="h-[1px] bg-emerald-500/20 my-4"></div>
-                    <button id="selector-close" class="w-full py-2.5 bg-transparent hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold orbitron text-xs rounded-xl transition-all active:scale-95">CLOSE MENU</button>
-                </div>
-            `;
-            document.body.appendChild(modal);
-
-            document.getElementById('selector-close').addEventListener('click', () => {
-                modal.remove();
-            });
-
-            const cards = modal.querySelectorAll('.mission-card');
-            cards.forEach(card => {
-                const idx = parseInt(card.getAttribute('data-index'), 10);
-                const isUnlocked = idx <= window.CampaignManager.unlockedMissionIndex;
-                if (!isUnlocked) return;
-
-                card.addEventListener('click', () => {
-                    modal.remove();
-                    window.CampaignManager.showBriefing(idx);
-                });
-            });
+            if (window.CampaignManager) {
+                window.CampaignManager.showCampaignSelector();
+            }
         }
 
         const campaignBtn = document.getElementById('campaign-select-btn');
@@ -3940,17 +3909,6 @@
             campaignBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 showCampaignSelector();
-            });
-        }
-
-        // Biome Selector dropdown event binding
-        const biomeSelect = document.getElementById('biome-select');
-        if (biomeSelect) {
-            biomeSelect.addEventListener('change', (e) => {
-                loadBiome(e.target.value);
-            });
-            biomeSelect.addEventListener('click', (e) => {
-                e.stopPropagation();
             });
         }
 
