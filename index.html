@@ -25,6 +25,7 @@
     <script src="campaign.js"></script>
     <script src="polyplant.js"></script>
     <script src="harvester.js"></script>
+    <script src="dev.js"></script>
     
     <style>
         body {
@@ -1405,63 +1406,87 @@
             if (venusGroundTexture) return venusGroundTexture;
 
             const canvas = document.createElement('canvas');
-            canvas.width = 512;
-            canvas.height = 512;
+            canvas.width = 1024;
+            canvas.height = 1024;
             const ctx = canvas.getContext('2d');
 
-            // Dark dark basaltic base
-            const grad = ctx.createLinearGradient(0, 0, 512, 512);
-            grad.addColorStop(0, '#1c1917'); // stone-900 (almost black)
-            grad.addColorStop(0.5, '#292524'); // stone-800
-            grad.addColorStop(1, '#1c1917');
+            // 1. Deep Volcanic Basalt Base Layer
+            const grad = ctx.createRadialGradient(512, 512, 100, 512, 512, 720);
+            grad.addColorStop(0, '#1c1917'); // obsidian black
+            grad.addColorStop(0.4, '#262322'); // dark basalt gray
+            grad.addColorStop(0.8, '#141210');
+            grad.addColorStop(1, '#0c0a09');
             ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, 512, 512);
+            ctx.fillRect(0, 0, 1024, 1024);
 
-            // Add fine noise for rocky texture
-            ctx.fillStyle = 'rgba(0,0,0,0.45)';
-            for (let i = 0; i < 6000; i++) {
-                const rx = Math.random() * 512;
-                const ry = Math.random() * 512;
-                const rw = Math.random() * 2 + 1;
+            // 2. High-Frequency Rocky Basalt Noise
+            ctx.fillStyle = 'rgba(255,255,255,0.035)';
+            for (let i = 0; i < 18000; i++) {
+                const rx = Math.random() * 1024;
+                const ry = Math.random() * 1024;
+                const rw = Math.random() * 2.5 + 1;
+                ctx.fillRect(rx, ry, rw, rw);
+            }
+            ctx.fillStyle = 'rgba(0,0,0,0.55)';
+            for (let i = 0; i < 22000; i++) {
+                const rx = Math.random() * 1024;
+                const ry = Math.random() * 1024;
+                const rw = Math.random() * 3 + 1;
                 ctx.fillRect(rx, ry, rw, rw);
             }
 
-            // Draw glowing acidic lime-green cracks/lava veins
-            ctx.strokeStyle = '#84cc16'; // lime-500
-            ctx.shadowColor = '#65a30d'; // lime-600 glow
-            ctx.shadowBlur = 6;
-            ctx.lineWidth = 2.0;
-
-            const numVeins = 35;
-            for (let i = 0; i < numVeins; i++) {
+            // 3. Glowing Sulfuric & Acidic Vein Networks
+            // Layer A: Soft Outer Neon Glow
+            ctx.strokeStyle = '#4d7c0f'; // deep acid green
+            ctx.shadowColor = '#84cc16'; // glowing lime
+            ctx.shadowBlur = 12;
+            ctx.lineWidth = 4.5;
+            for (let i = 0; i < 45; i++) {
                 ctx.beginPath();
-                let x = Math.random() * 512;
-                let y = Math.random() * 512;
+                let x = Math.random() * 1024;
+                let y = Math.random() * 1024;
                 ctx.moveTo(x, y);
-                const segments = 4 + Math.floor(Math.random() * 6);
+                const segments = 5 + Math.floor(Math.random() * 7);
                 for (let j = 0; j < segments; j++) {
-                    x += (Math.random() - 0.5) * 60;
-                    y += (Math.random() - 0.5) * 60;
+                    x += (Math.random() - 0.5) * 110;
+                    y += (Math.random() - 0.5) * 110;
                     ctx.lineTo(x, y);
                 }
                 ctx.stroke();
             }
 
-            // Reset shadow settings for subsequent operations
-            ctx.shadowBlur = 0;
-
-            // Draw broader molten orange/yellow flows
-            ctx.strokeStyle = '#eab308'; // yellow-500
-            ctx.lineWidth = 3.0;
-            for (let i = 0; i < 8; i++) {
+            // Layer B: Intense Core Lime-Green Lines
+            ctx.strokeStyle = '#a3e635'; // vibrant neon lime
+            ctx.shadowColor = '#facc15'; // sulfur yellow highlight
+            ctx.shadowBlur = 8;
+            ctx.lineWidth = 2.0;
+            for (let i = 0; i < 55; i++) {
                 ctx.beginPath();
-                let x = Math.random() * 512;
-                let y = Math.random() * 512;
+                let x = Math.random() * 1024;
+                let y = Math.random() * 1024;
                 ctx.moveTo(x, y);
-                const segments = 3 + Math.floor(Math.random() * 4);
+                const segments = 4 + Math.floor(Math.random() * 6);
                 for (let j = 0; j < segments; j++) {
-                    x += (Math.random() - 0.5) * 120;
-                    y += (Math.random() - 0.5) * 120;
+                    x += (Math.random() - 0.5) * 90;
+                    y += (Math.random() - 0.5) * 90;
+                    ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+
+            // Layer C: Molten Gold & Amber Magma Channels
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#f59e0b'; // amber gold
+            ctx.lineWidth = 3.5;
+            for (let i = 0; i < 15; i++) {
+                ctx.beginPath();
+                let x = Math.random() * 1024;
+                let y = Math.random() * 1024;
+                ctx.moveTo(x, y);
+                const segments = 3 + Math.floor(Math.random() * 5);
+                for (let j = 0; j < segments; j++) {
+                    x += (Math.random() - 0.5) * 160;
+                    y += (Math.random() - 0.5) * 160;
                     ctx.lineTo(x, y);
                 }
                 ctx.stroke();
@@ -1470,7 +1495,7 @@
             const texture = new THREE.CanvasTexture(canvas);
             texture.wrapS = THREE.RepeatWrapping;
             texture.wrapT = THREE.RepeatWrapping;
-            texture.repeat.set(32, 32); // repeat to look detailed
+            texture.repeat.set(24, 24);
             venusGroundTexture = texture;
             return venusGroundTexture;
         }
@@ -1490,36 +1515,30 @@
 
         function calculateVenusHeight(x, z) {
             const distToBase = Math.sqrt(x*x + z*z);
-            // Rugged volcanic terrain
-            let h = Math.sin(x * 0.03) * Math.cos(z * 0.03) * 2.5;
-            h += Math.sin(x * 0.01) * Math.sin(z * 0.01) * 4.0;
 
-            // Stepped basalt plateaus (using floor or smoothstep-like steps)
-            const plateauCenter1 = Math.max(Math.abs(x - 40), Math.abs(z + 40));
-            if (plateauCenter1 < 25) {
-                const heightContribution = 10.0 * (1.0 - plateauCenter1 / 25);
-                // Make it stepped/terraced
-                const stepped = Math.floor(heightContribution * 2) / 2;
-                h = Math.max(h, stepped);
+            // Rolling basalt wasteland dunes and rugged terrain
+            let h = Math.sin(x * 0.04) * Math.cos(z * 0.04) * 2.8;
+            h += Math.sin(x * 0.015) * Math.sin(z * 0.015) * 4.2;
+
+            // Stepped Basaltic Plateaus - North East Sector
+            const p1Dist = Math.hypot(x - 50, z + 50);
+            if (p1Dist < 35) {
+                const heightContrib = 8.0 * (1.0 - p1Dist / 35);
+                const terraced = Math.floor(heightContrib * 2.0) / 2.0;
+                h = Math.max(h, terraced);
             }
 
-            const plateauCenter2 = Math.max(Math.abs(x + 45), Math.abs(z - 35));
-            if (plateauCenter2 < 20) {
-                const heightContribution = 8.0 * (1.0 - plateauCenter2 / 20);
-                const stepped = Math.floor(heightContribution * 2.5) / 2.5;
-                h = Math.max(h, stepped);
+            // Stepped Basaltic Plateaus - South West Sector
+            const p2Dist = Math.hypot(x + 55, z - 45);
+            if (p2Dist < 30) {
+                const heightContrib = 7.0 * (1.0 - p2Dist / 30);
+                const terraced = Math.floor(heightContrib * 2.0) / 2.0;
+                h = Math.max(h, terraced);
             }
 
-            // Acid lake depressions
-            const lakeDist1 = Math.sqrt((x - 10)**2 + (z - 45)**2);
-            if (lakeDist1 < 15 && distToBase > 15) {
-                const t = lakeDist1 / 15;
-                h += -4.0 * (1.0 - t * t);
-            }
-
-            // Base Flat Smoothing
-            if (distToBase < 16) {
-                const factor = distToBase / 16;
+            // Command HQ Base Flat Smoothing
+            if (distToBase < 18) {
+                const factor = distToBase / 18;
                 const smoothFactor = factor * factor * (3 - 2 * factor);
                 h = h * smoothFactor;
             }
@@ -2302,13 +2321,14 @@
         }
 
         const canvas = document.getElementById('game-canvas');
-        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: "high-performance" });
         renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
         renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.shadowMap.type = THREE.PCFShadowMap;
 
         const scene = new THREE.Scene();
+        window.scene = scene;
         window.projectileInstancer = new ProjectileInstancer(scene);
 
         // Global Geometry Cache for high performance (zero allocations at runtime)
@@ -2458,6 +2478,7 @@
         // Global variable for dust storm particles
         let marsDustParticles = null;
         let venusAcidRainParticles = null;
+        let venusGasEmbersParticles = null;
         let backroomsFluorescentParticles = null;
         let ufoBodyInstancedMesh = null;
         let ufoDomeInstancedMesh = null;
@@ -3505,63 +3526,146 @@
             return group;
         }
 
-        function createSulfurCrystal() {
+        function createVenusianBasaltBoulder() {
             const group = new THREE.Group();
-            const geo = new THREE.DodecahedronGeometry(0.35, 1);
-            const mat = new THREE.MeshStandardMaterial({
-                color: 0xa3e635, // acidic yellow-green
-                emissive: 0x4d7c0f,
-                roughness: 0.1,
-                metalness: 0.9,
-                flatShading: false
-            });
             
-            for (let i = 0; i < 4; i++) {
-                const crystal = new THREE.Mesh(geo, mat);
-                crystal.position.y = 0.25;
-                crystal.rotation.set(Math.random() * 0.9, Math.random() * Math.PI, Math.random() * 0.9);
-                crystal.scale.set(0.7, 1.4 + i*0.3, 0.7);
-                crystal.castShadow = true;
-                group.add(crystal);
+            // Heavy rugged basalt boulder cluster
+            const rockMat = new THREE.MeshStandardMaterial({
+                color: 0x27272a, // dark basalt stone
+                roughness: 0.9,
+                metalness: 0.15,
+                flatShading: true
+            });
+
+            for (let i = 0; i < 3; i++) {
+                const rockGeo = new THREE.DodecahedronGeometry(0.35 + i * 0.1, 1);
+                const rock = new THREE.Mesh(rockGeo, rockMat);
+                rock.position.set(
+                    (Math.random() - 0.5) * 0.35,
+                    0.25 + i * 0.15,
+                    (Math.random() - 0.5) * 0.35
+                );
+                rock.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+                rock.castShadow = true;
+                rock.receiveShadow = true;
+                group.add(rock);
             }
 
-            const light = new THREE.PointLight(0xa3e635, 0.6, 2.5);
-            light.position.y = 0.6;
-            group.add(light);
-
-            const scale = 0.5 + Math.random()*1.8;
+            const scale = 0.8 + Math.random() * 0.7;
             group.scale.set(scale, scale, scale);
             return group;
         }
 
-        function createAcidicGeyser() {
+        function createVenusianOutpostRelay() {
             const group = new THREE.Group();
 
-            // Craggy volcano geyser cone (frustum cylinder)
-            const coneGeo = new THREE.CylinderGeometry(0.28, 0.75, 1.25, 12);
-            const coneMat = new THREE.MeshStandardMaterial({
-                color: 0x2e190a, // deep brown-black basalt
-                roughness: 0.94,
-                metalness: 0.1
-            });
-            const cone = new THREE.Mesh(coneGeo, coneMat);
-            cone.position.y = 0.625;
-            cone.castShadow = true;
-            group.add(cone);
+            // Heavy Metallic Outpost Radio Relay Base
+            const baseGeo = new THREE.CylinderGeometry(0.35, 0.45, 0.4, 8);
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, metalness: 0.8, roughness: 0.3 });
+            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            baseMesh.position.y = 0.2;
+            baseMesh.castShadow = true;
+            group.add(baseMesh);
 
-            // Glowing lime pool at top opening
-            const poolGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.05, 10);
-            const poolMat = new THREE.MeshBasicMaterial({ color: 0x84cc16 }); // lime geyser glow
-            const pool = new THREE.Mesh(poolGeo, poolMat);
-            pool.position.y = 1.25;
-            group.add(pool);
+            // Steel Antenna Mast
+            const mastGeo = new THREE.CylinderGeometry(0.04, 0.06, 1.4, 6);
+            const mastMat = new THREE.MeshStandardMaterial({ color: 0x71717a, metalness: 0.9, roughness: 0.2 });
+            const mast = new THREE.Mesh(mastGeo, mastMat);
+            mast.position.y = 0.9;
+            mast.castShadow = true;
+            group.add(mast);
 
-            // Point light emitting from pool
-            const light = new THREE.PointLight(0x84cc16, 0.8, 3.5);
-            light.position.y = 1.35;
-            group.add(light);
+            // Radar Dish Top
+            const dishGeo = new THREE.ConeGeometry(0.3, 0.12, 10, 1, true);
+            dishGeo.rotateX(Math.PI);
+            const dishMat = new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.85, roughness: 0.3, side: THREE.DoubleSide });
+            const dish = new THREE.Mesh(dishGeo, dishMat);
+            dish.position.y = 1.5;
+            group.add(dish);
 
-            const scale = 0.65 + Math.random()*1.55;
+            // Status Signal Light Beacon
+            const beaconGeo = new THREE.SphereGeometry(0.06, 8, 8);
+            const beaconMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x84cc16, emissiveIntensity: 1.0 });
+            const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+            beacon.position.y = 1.62;
+            group.add(beacon);
+
+            group.userData.age = Math.random() * 10;
+            group.userData.update = function(dt) {
+                this.age += dt;
+                dish.rotation.y += dt * 0.8;
+                beaconMat.emissiveIntensity = 0.5 + Math.sin(this.age * 5.0) * 0.5;
+            };
+
+            const scale = 0.75 + Math.random() * 0.5;
+            group.scale.set(scale, scale, scale);
+            return group;
+        }
+
+        function createVenusianBioSpire() {
+            const group = new THREE.Group();
+
+            // Alien Organic Trunk Spire
+            const trunkGeo = new THREE.CylinderGeometry(0.08, 0.35, 1.6, 8);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2e190a, roughness: 0.85, metalness: 0.2 });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 0.8;
+            trunk.castShadow = true;
+            group.add(trunk);
+
+            // Glowing Spore Pods attached to spire
+            const podGeo = new THREE.SphereGeometry(0.16, 8, 8);
+            const podMat = new THREE.MeshStandardMaterial({ color: 0xa3e635, emissive: 0x65a30d, emissiveIntensity: 0.9, roughness: 0.15 });
+
+            const pods = [];
+            for (let i = 0; i < 4; i++) {
+                const pod = new THREE.Mesh(podGeo, podMat);
+                pod.position.set(
+                    Math.cos(i * Math.PI / 2) * 0.18,
+                    0.5 + i * 0.3,
+                    Math.sin(i * Math.PI / 2) * 0.18
+                );
+                pod.scale.set(1.0, 1.3, 1.0);
+                group.add(pod);
+                pods.push(pod);
+            }
+
+            group.userData.age = Math.random() * 10;
+            group.userData.update = function(dt) {
+                this.age += dt;
+                podMat.emissiveIntensity = 0.75 + Math.sin(this.age * 3.5) * 0.25;
+            };
+
+            const scale = 0.75 + Math.random() * 0.65;
+            group.scale.set(scale, scale, scale);
+            return group;
+        }
+
+        function createVenusianObsidianSpire() {
+            const group = new THREE.Group();
+
+            // Faceted Obsidian Monolith
+            const geo = new THREE.ConeGeometry(0.35, 1.8, 5);
+            const mat = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.1, metalness: 0.9, flatShading: true });
+            const spire = new THREE.Mesh(geo, mat);
+            spire.position.y = 0.9;
+            spire.castShadow = true;
+            group.add(spire);
+
+            // Glowing Rune Strip Inserts
+            const stripGeo = new THREE.BoxGeometry(0.04, 1.2, 0.04);
+            const stripMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 1.0 });
+            const strip = new THREE.Mesh(stripGeo, stripMat);
+            strip.position.set(0, 0.9, 0.16);
+            group.add(strip);
+
+            group.userData.age = Math.random() * 10;
+            group.userData.update = function(dt) {
+                this.age += dt;
+                stripMat.emissiveIntensity = 0.6 + Math.sin(this.age * 4.0) * 0.4;
+            };
+
+            const scale = 0.8 + Math.random() * 0.6;
             group.scale.set(scale, scale, scale);
             return group;
         }
@@ -4986,10 +5090,14 @@
                         model = createFrostCrystal();
                     } else if (gameState.currentBiome === 'venus') {
                         const r = Math.random();
-                        if (r < 0.55) {
-                            model = createSulfurCrystal();
+                        if (r < 0.3) {
+                            model = createVenusianBasaltBoulder();
+                        } else if (r < 0.55) {
+                            model = createVenusianOutpostRelay();
+                        } else if (r < 0.8) {
+                            model = createVenusianBioSpire();
                         } else {
-                            model = createAcidicGeyser();
+                            model = createVenusianObsidianSpire();
                         }
                     } else if (gameState.currentBiome === 'backrooms') {
                         const r = Math.random();
@@ -5038,13 +5146,13 @@
                     const terrainHeight = window.getTerrainHeight ? window.getTerrainHeight(wPos.x, wPos.z) : 0;
 
                     let water;
-                    if (gameState.currentBiome === 'mars') {
+                    if (gameState.currentBiome === 'mars' || gameState.currentBiome === 'venus') {
                         // Dry basalt depression
                         const waterGeo = new THREE.BoxGeometry(CELL_SIZE, 0.2, CELL_SIZE);
                         const waterMat = new THREE.MeshStandardMaterial({
-                            color: 0x1f1412,
-                            roughness: 0.9,
-                            metalness: 0.1
+                            color: 0x1c1917,
+                            roughness: 0.92,
+                            metalness: 0.15
                         });
                         water = new THREE.Mesh(waterGeo, waterMat);
                         water.position.set(wPos.x, terrainHeight - 0.05, wPos.z);
@@ -5360,7 +5468,7 @@
                         const oldGeo = ground.geometry;
                         oldGeo.dispose();
                     }
-                    const dispGeo = new THREE.PlaneGeometry(360, 360, 180, 180);
+                    const dispGeo = new THREE.PlaneGeometry(360, 360, 90, 90);
                     const posAttr = dispGeo.attributes.position;
                     for (let i = 0; i < posAttr.count; i++) {
                         const vx = posAttr.getX(i);
@@ -5436,8 +5544,8 @@
                 }
                 if (dirLight) {
                     dirLight.shadow.bias = -0.0002;
-                    dirLight.shadow.mapSize.width = 4096;
-                    dirLight.shadow.mapSize.height = 4096;
+                    dirLight.shadow.mapSize.width = 2048;
+                    dirLight.shadow.mapSize.height = 2048;
                     if (dirLight.shadow.map) {
                         dirLight.shadow.map.dispose();
                         dirLight.shadow.map = null;
@@ -5446,7 +5554,7 @@
                 
                 // Add dust storm particles
                 if (!marsDustParticles) {
-                    const pCount = 300;
+                    const pCount = 150;
                     const pGeo = new THREE.BufferGeometry();
                     const pPositions = new Float32Array(pCount * 3);
                     const pVelocities = [];
@@ -5478,35 +5586,64 @@
                         fillLight.intensity = 0.5;
                     }
                     if (!venusAcidRainParticles) {
-                        const pCount = 450; // Heavy acid rain
+                        const pCount = 350; // Optimized rain particle stream
                         const pGeo = new THREE.BufferGeometry();
                         const pPositions = new Float32Array(pCount * 3);
                         const pVelocities = [];
                         for (let i = 0; i < pCount; i++) {
-                            pPositions[i * 3] = (Math.random() - 0.5) * 200;
-                            pPositions[i * 3 + 1] = Math.random() * 20 + 0.2;
-                            pPositions[i * 3 + 2] = (Math.random() - 0.5) * 200;
+                            pPositions[i * 3] = (Math.random() - 0.5) * 220;
+                            pPositions[i * 3 + 1] = Math.random() * 22 + 0.2;
+                            pPositions[i * 3 + 2] = (Math.random() - 0.5) * 220;
                             pVelocities.push({
-                                x: -2.0 - Math.random() * 2.0, // Drifting diagonally
-                                y: -10.0 - Math.random() * 5.0, // Fast falling rain
-                                z: (Math.random() - 0.5) * 1.5
+                                x: -2.5 - Math.random() * 2.5,
+                                y: -12.0 - Math.random() * 6.0,
+                                z: (Math.random() - 0.5) * 2.0
                             });
                         }
                         pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
                         const pMat = new THREE.PointsMaterial({
-                            color: 0xa3e635, // Glowing yellow-green
-                            size: 0.16,
+                            color: 0xa3e635,
+                            size: 0.18,
                             transparent: true,
-                            opacity: 0.65,
+                            opacity: 0.7,
                             blending: THREE.AdditiveBlending
                         });
                         venusAcidRainParticles = new THREE.Points(pGeo, pMat);
                         venusAcidRainParticles.userData = { velocities: pVelocities };
                     }
                     scene.add(venusAcidRainParticles);
+
+                    if (!venusGasEmbersParticles) {
+                        const eCount = 150; // Optimized gas embers
+                        const eGeo = new THREE.BufferGeometry();
+                        const ePositions = new Float32Array(eCount * 3);
+                        const eVelocities = [];
+                        for (let i = 0; i < eCount; i++) {
+                            ePositions[i * 3] = (Math.random() - 0.5) * 200;
+                            ePositions[i * 3 + 1] = Math.random() * 12 + 0.2;
+                            ePositions[i * 3 + 2] = (Math.random() - 0.5) * 200;
+                            eVelocities.push({
+                                x: (Math.random() - 0.5) * 0.4,
+                                y: 0.6 + Math.random() * 0.8,
+                                z: (Math.random() - 0.5) * 0.4
+                            });
+                        }
+                        eGeo.setAttribute('position', new THREE.BufferAttribute(ePositions, 3));
+                        const eMat = new THREE.PointsMaterial({
+                            color: 0xfacc15, // Sulfur gold ember
+                            size: 0.14,
+                            transparent: true,
+                            opacity: 0.85,
+                            blending: THREE.AdditiveBlending
+                        });
+                        venusGasEmbersParticles = new THREE.Points(eGeo, eMat);
+                        venusGasEmbersParticles.userData = { velocities: eVelocities };
+                    }
+                    scene.add(venusGasEmbersParticles);
+
                     if (ground && ground.material) {
-                        ground.material.bumpScale = 0.55;
-                        ground.material.roughness = 0.96;
+                        ground.material.bumpScale = 0.65;
+                        ground.material.roughness = 0.92;
                     }
                 } else if (biomeName === 'backrooms') {
                     if (fillLight) {
@@ -5548,6 +5685,9 @@
                     }
                     if (venusAcidRainParticles) {
                         scene.remove(venusAcidRainParticles);
+                    }
+                    if (venusGasEmbersParticles) {
+                        scene.remove(venusGasEmbersParticles);
                     }
                     if (backroomsFluorescentParticles) {
                         scene.remove(backroomsFluorescentParticles);
@@ -14152,6 +14292,9 @@
             }
 
             if (gameState.currentBiome === 'venus') {
+                const elapsed = clock.getElapsedTime();
+
+                // 1. Acid Rain Stream
                 if (venusAcidRainParticles && venusAcidRainParticles.parent) {
                     const posAttr = venusAcidRainParticles.geometry.attributes.position;
                     const vels = venusAcidRainParticles.userData.velocities;
@@ -14160,27 +14303,57 @@
                         let py = posAttr.getY(i) + vels[i].y * dt;
                         let pz = posAttr.getZ(i) + vels[i].z * dt;
 
-                        if (px < -100) px = 100;
-                        if (px > 100) px = -100;
-                        if (py < 0.1) py = 20.0;
-                        if (py > 20.0) py = 0.1;
-                        if (pz < -100) pz = 100;
-                        if (pz > 100) pz = -100;
+                        if (px < -110) px = 110;
+                        if (px > 110) px = -110;
+                        if (py < 0.1) py = 22.0;
+                        if (py > 22.0) py = 0.1;
+                        if (pz < -110) pz = 110;
+                        if (pz > 110) pz = -110;
 
                         posAttr.setXYZ(i, px, py, pz);
                     }
                     posAttr.needsUpdate = true;
                 }
 
+                // 2. Toxic Gas Embers (Floating Upwards)
+                if (venusGasEmbersParticles && venusGasEmbersParticles.parent) {
+                    const posAttr = venusGasEmbersParticles.geometry.attributes.position;
+                    const vels = venusGasEmbersParticles.userData.velocities;
+                    for (let i = 0; i < posAttr.count; i++) {
+                        let px = posAttr.getX(i) + (vels[i].x + Math.sin(elapsed * 1.5 + i) * 0.15) * dt;
+                        let py = posAttr.getY(i) + vels[i].y * dt;
+                        let pz = posAttr.getZ(i) + (vels[i].z + Math.cos(elapsed * 1.5 + i) * 0.15) * dt;
+
+                        if (py > 15.0) {
+                            py = 0.2;
+                            px = (Math.random() - 0.5) * 200;
+                            pz = (Math.random() - 0.5) * 200;
+                        }
+
+                        posAttr.setXYZ(i, px, py, pz);
+                    }
+                    posAttr.needsUpdate = true;
+                }
+
+                // 3. Dynamic Atmospheric Acid Lightning Flashes
+                if (Math.random() < 0.008) { // Periodic flash trigger
+                    if (fillLight) fillLight.intensity = 2.2;
+                    if (dirLight) dirLight.intensity = 2.5;
+                    if (scene.fog) scene.fog.color.setHex(0x84cc16); // neon lime sky flash
+                    setTimeout(() => {
+                        if (fillLight) fillLight.intensity = 0.5;
+                        if (dirLight) dirLight.intensity = 0.8;
+                        if (scene.fog) scene.fog.color.setHex(0x1a1c0d);
+                    }, 80);
+                }
+
                 if (ground && ground.material && ground.material.map) {
-                    ground.material.map.offset.x += dt * 0.0006;
-                    ground.material.map.offset.y += dt * 0.0009;
-                    ground.material.map.needsUpdate = true;
+                    ground.material.map.offset.x += dt * 0.0012;
+                    ground.material.map.offset.y += dt * 0.0018;
                 }
 
                 if (baseLight) {
-                    const elapsed = clock.getElapsedTime();
-                    baseLight.intensity = 2.5 + Math.sin(elapsed * 3.0) * 1.0;
+                    baseLight.intensity = 2.5 + Math.sin(elapsed * 3.5) * 1.2;
                 }
             }
 

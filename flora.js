@@ -217,42 +217,83 @@
             window.floraInstancedMeshes.push(col1Mesh, col2Mesh, col3Mesh, crystalMesh);
 
         } else if (biomeName === 'venus') {
-            // 1 sub-mesh: trap beams (3 instances per trap)
-            const beamGeo = new THREE.BoxGeometry(0.04, 0.04, 0.45);
-            const beamMat = new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.95, roughness: 0.2 });
-            const trapMesh = new THREE.InstancedMesh(beamGeo, beamMat, count * 3);
-            trapMesh.castShadow = true;
+            // 4 sub-meshes: Outpost Supply Crates, Steel Fuel Barrels, Radio Antenna Masts, Basalt Boulders
+            
+            // 1. Supply Crate
+            const crateGeo = new THREE.BoxGeometry(0.26, 0.26, 0.26);
+            crateGeo.translate(0, 0.13, 0);
+            const crateMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.6, metalness: 0.5 });
+            const crateMesh = new THREE.InstancedMesh(crateGeo, crateMat, count);
+            crateMesh.castShadow = true;
+            crateMesh.receiveShadow = true;
+
+            // 2. Steel Fuel Barrel
+            const barrelGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.35, 8);
+            barrelGeo.translate(0, 0.175, 0);
+            const barrelMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.3, metalness: 0.7 });
+            const barrelMesh = new THREE.InstancedMesh(barrelGeo, barrelMat, count);
+            barrelMesh.castShadow = true;
+            barrelMesh.receiveShadow = true;
+
+            // 3. Radio Antenna Mast
+            const mastGeo = new THREE.CylinderGeometry(0.02, 0.03, 0.8, 6);
+            mastGeo.translate(0, 0.4, 0);
+            const mastMat = new THREE.MeshStandardMaterial({ color: 0x71717a, metalness: 0.9, roughness: 0.2 });
+            const mastMesh = new THREE.InstancedMesh(mastGeo, mastMat, count);
+            mastMesh.castShadow = true;
+
+            // 4. Basalt Rock Boulder
+            const rockGeo = new THREE.DodecahedronGeometry(0.2, 1);
+            rockGeo.translate(0, 0.15, 0);
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.92, metalness: 0.1, flatShading: true });
+            const rockMesh = new THREE.InstancedMesh(rockGeo, rockMat, count);
+            rockMesh.castShadow = true;
+            rockMesh.receiveShadow = true;
 
             for (let i = 0; i < count; i++) {
                 const t = transforms[i];
+                const terrainHeight = window.getTerrainHeight ? window.getTerrainHeight(t.x, t.z) : 0;
 
-                // Beam 1
-                dummy.position.set(0, 0.15 * t.scale, 0);
-                dummy.position.add(new THREE.Vector3(t.x, 0, t.z));
-                dummy.rotation.set(0.6, t.rotY + 0.6, 0);
+                // 1. Crate
+                dummy.position.set(t.x, terrainHeight, t.z);
+                dummy.rotation.set(0, t.rotY, 0);
                 dummy.scale.set(t.scale, t.scale, t.scale);
                 dummy.updateMatrix();
-                trapMesh.setMatrixAt(i * 3, dummy.matrix);
+                crateMesh.setMatrixAt(i, dummy.matrix);
 
-                // Beam 2
-                dummy.position.set(0, 0.15 * t.scale, 0);
-                dummy.position.add(new THREE.Vector3(t.x, 0, t.z));
-                dummy.rotation.set(-0.6, t.rotY + 0.6, 0);
+                // 2. Barrel (Offset)
+                dummy.position.set(0.2 * t.scale, 0, 0.15 * t.scale);
+                dummy.position.applyEuler(new THREE.Euler(0, t.rotY, 0));
+                dummy.position.add(new THREE.Vector3(t.x, terrainHeight, t.z));
+                dummy.rotation.set(0, t.rotY * 1.2, 0);
                 dummy.scale.set(t.scale, t.scale, t.scale);
                 dummy.updateMatrix();
-                trapMesh.setMatrixAt(i * 3 + 1, dummy.matrix);
+                barrelMesh.setMatrixAt(i, dummy.matrix);
 
-                // Beam 3
-                dummy.position.set(0, 0.15 * t.scale, 0);
-                dummy.position.add(new THREE.Vector3(t.x, 0, t.z));
-                dummy.rotation.set(0, t.rotY, Math.PI / 4);
+                // 3. Antenna Mast (Offset)
+                dummy.position.set(-0.18 * t.scale, 0, -0.15 * t.scale);
+                dummy.position.applyEuler(new THREE.Euler(0, t.rotY, 0));
+                dummy.position.add(new THREE.Vector3(t.x, terrainHeight, t.z));
+                dummy.rotation.set(0, t.rotY, 0);
                 dummy.scale.set(t.scale, t.scale, t.scale);
                 dummy.updateMatrix();
-                trapMesh.setMatrixAt(i * 3 + 2, dummy.matrix);
+                mastMesh.setMatrixAt(i, dummy.matrix);
+
+                // 4. Basalt Boulder (Offset)
+                dummy.position.set(0.25 * t.scale, 0, -0.2 * t.scale);
+                dummy.position.applyEuler(new THREE.Euler(0, t.rotY, 0));
+                dummy.position.add(new THREE.Vector3(t.x, terrainHeight, t.z));
+                dummy.rotation.set(Math.random() * Math.PI, t.rotY, 0);
+                dummy.scale.set(t.scale * 1.2, t.scale * 1.2, t.scale * 1.2);
+                dummy.updateMatrix();
+                rockMesh.setMatrixAt(i, dummy.matrix);
             }
 
-            scene.add(trapMesh);
-            window.floraInstancedMeshes.push(trapMesh);
+            scene.add(crateMesh);
+            scene.add(barrelMesh);
+            scene.add(mastMesh);
+            scene.add(rockMesh);
+            window.floraInstancedMeshes.push(crateMesh, barrelMesh, mastMesh, rockMesh);
 
         } else if (biomeName === 'backrooms') {
             // 5 sub-meshes: ceiling tile, exposed pipe, chair seat, chair stem, chair backrest
