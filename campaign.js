@@ -174,13 +174,39 @@
                 [{ type: 'ant', count: 20 }, { type: 'ufo', count: 12 }, { type: 'golem', count: 10 }, { type: 'carrier', count: 5 }],
                 [{ type: 'scarab', count: 25 }, { type: 'ant', count: 20 }, { type: 'wasp', count: 15 }, { type: 'ufo', count: 12 }, { type: 'golem', count: 10 }, { type: 'carrier', count: 6 }, { type: 'ram', count: 6 }]
             ]
+        },
+        {
+            id: 9,
+            name: "Space Colonization (Open World)",
+            biome: "space_colonization",
+            description: "Welcome to the open-world colony! Establish your outpost at your own pace. Ambient hostile organisms drift in slowly (1-2 at a time, up to 4 at peak) across the vast rocky world.",
+            victoryText: "CONGRATULATIONS COMMANDER! You have successfully established a thriving, peaceful colony on the rocky alien world!",
+            startGold: 1000,
+            maxWaves: 10,
+            primaryObjective: "Establish Open World Colony & Survive 10 Waves",
+            sideQuests: [
+                { id: "sq_9_towers", text: "Construct at least 6 Defensive Towers / Colony Habs", type: "build_towers", target: 6, rewardGold: 300 },
+                { id: "sq_9_kills", text: "Neutralize 15 Drifting Hostiles", type: "total_kills", target: 15, rewardGold: 300 }
+            ],
+            waves: [
+                [{ type: 'scarab', count: 1 }],
+                [{ type: 'scarab', count: 1 }, { type: 'ant', count: 1 }],
+                [{ type: 'ant', count: 1 }, { type: 'wasp', count: 1 }],
+                [{ type: 'scarab', count: 1 }, { type: 'wasp', count: 1 }],
+                [{ type: 'ant', count: 2 }, { type: 'ufo', count: 1 }],
+                [{ type: 'scarab', count: 2 }, { type: 'golem', count: 1 }],
+                [{ type: 'wasp', count: 2 }, { type: 'ufo', count: 1 }],
+                [{ type: 'ant', count: 2 }, { type: 'stealth', count: 1 }, { type: 'ram', count: 1 }],
+                [{ type: 'scarab', count: 2 }, { type: 'ufo', count: 1 }, { type: 'golem', count: 1 }],
+                [{ type: 'ant', count: 2 }, { type: 'wasp', count: 1 }, { type: 'golem', count: 1 }]
+            ]
         }
     ];
 
     window.CampaignManager = {
         isActive: false,
         currentMissionIndex: 0,
-        unlockedMissionIndex: 0,
+        unlockedMissionIndex: 8,
         missions: CAMPAIGN_MISSIONS,
 
         // Persistent stats
@@ -196,9 +222,12 @@
         totalGoldSpent: 0,
 
         init: function() {
+            // Unlock all levels by default so all levels are accessible
+            this.unlockedMissionIndex = this.missions.length - 1;
+
             const savedUnlocked = localStorage.getItem('od2_campaign_unlocked');
             if (savedUnlocked !== null) {
-                this.unlockedMissionIndex = Math.min(parseInt(savedUnlocked, 10), this.missions.length - 1);
+                this.unlockedMissionIndex = Math.max(this.missions.length - 1, parseInt(savedUnlocked, 10));
             }
 
             const savedStars = localStorage.getItem('od2_campaign_stars');
@@ -316,7 +345,8 @@
                     europa: 'fa-snowflake text-cyan-400',
                     volcanic: 'fa-fire text-red-400',
                     mars: 'fa-mars text-orange-400',
-                    backrooms: 'fa-door-open text-yellow-400'
+                    backrooms: 'fa-door-open text-yellow-400',
+                    space_colonization: 'fa-shuttle-space text-sky-400'
                 };
                 const iconClass = biomeIcons[mission.biome] || 'fa-map text-emerald-400';
 
@@ -688,7 +718,8 @@
                     europa: 'fa-snowflake text-cyan-400',
                     volcanic: 'fa-fire text-red-400',
                     mars: 'fa-mars text-orange-400',
-                    backrooms: 'fa-door-open text-yellow-400'
+                    backrooms: 'fa-door-open text-yellow-400',
+                    space_colonization: 'fa-shuttle-space text-sky-400'
                 };
                 const icon = biomeIcons[m.biome] || 'fa-map text-emerald-400';
 

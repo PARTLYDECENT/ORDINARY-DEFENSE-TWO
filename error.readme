@@ -1,0 +1,92 @@
+# TOWER PLACEMENT FAILURE DIAGNOSIS & ERROR POSSIBILITIES
+================================================================================
+
+This document provides a comprehensive list of all reasons why clicking a tower 
+in the UI and attempting to build it on the grid might fail or not work.
+
+--------------------------------------------------------------------------------
+1. GAMEPLAY & RESOURCE RESTRICTIONS (LOGIC REJECTIONS)
+--------------------------------------------------------------------------------
+- Insufficient Biolum Credits (Gold):
+  * Trigger: `gameState.gold < cost`
+  * Result: Placement denied.
+  * UI Feedback: Toast alert "Insufficient Biolum Credits!" + denied audio sound.
+
+- Occupied Grid Cell:
+  * Trigger: `grid[x][z] !== CELL_TYPES.EMPTY`
+  * Result: Placement denied.
+  * UI Feedback: Toast alert "Cell already occupied!".
+
+- Argon Harvester Placement Rule:
+  * Trigger: Placing an Argon Harvester on non-water terrain (`grid[x][z] !== CELL_TYPES.LAKE`).
+  * Result: Placement denied.
+  * UI Feedback: Toast alert "Argon Harvester must be placed on water!".
+
+- Water Pump Placement Rule:
+  * Trigger: Placing a Water Pump on land that is not adjacent to a Lake.
+  * Result: Placement denied.
+  * UI Feedback: Toast alert "Water Pumps must be placed adjacent to a Lake!".
+
+- Path Blocking / Anti-Block Defense (SDF Pathfinder Check):
+  * Trigger: `validatePathways(x, z)` returns false because placing the tower would 
+    completely block all valid pathways for enemies from spawn portals to the Base Crystal.
+  * Result: Placement denied.
+  * UI Feedback: Toast alert "SDF Engine Alert: Path block denied!".
+
+--------------------------------------------------------------------------------
+2. UI INTERACTION & MOUSE/TOUCH EVENT GLITCHES
+--------------------------------------------------------------------------------
+- Camera Drag Jitter Threshold (`wasDragging > 5px`):
+  * Trigger: Moving the mouse cursor by more than 5 pixels between `mousedown` and `mouseup` 
+    (e.g., slight hand jitter or panning camera while clicking).
+  * Result: `wasDragging` becomes `true` and the click action is ignored.
+
+- Clicking Over Overlapping UI Elements (`e.target !== canvas`):
+  * Trigger: Clicking on the screen where an HTML HUD element, Construct dropdown, 
+    top status panel, side menu, or toast container covers the 3D `<canvas>`.
+  * Result: `mouseup` target is the HTML `<div>` element instead of `<canvas>`, so `attemptBuildTower` is not called.
+
+- Toggling Off Build Mode by Re-clicking Tower Card:
+  * Trigger: Double-clicking a tower card in the Construct dropdown menu or re-selecting 
+    the active build type.
+  * Result: `buildModeActive` toggles to `false`. Clicking ground subsequently deselects selection instead of building.
+
+- Raycast Intersecting 3D Objects in Front of Ground Terrain:
+  * Trigger: Mouse cursor ray intersects interactive 3D entities on the tile:
+    - Polyplant: Triggers plant harvest ("Eaten wild polyplant!").
+    - Lake mesh: Triggers drinking action ("Drank from lake!").
+    - Existing Tower mesh: Selects the existing tower (`selectTower`).
+    - Base HQ Crystal: Selects the Base HQ (`selectBase`).
+    - Meteor Node: Harvests meteor minerals.
+  * Result: Performs the target object's interaction instead of placing a tower.
+
+- Out-of-Bounds Clicks / Raycast Misses Ground Mesh:
+  * Trigger: Clicking outside the 40x40 grid boundaries (`gridPos.x < 0 || gridPos.x >= GRID_SIZE`), 
+    or clicking at extreme camera pitch angles where raycast misses the ground plane.
+  * Result: Grid coordinates are invalid (-1, -1); placement action ignored.
+
+- Mobile Touch Gesture Thresholds:
+  * Trigger: On mobile/touch screens, tap duration exceeds 250ms or touch movement exceeds 10px.
+  * Result: Tap is registered as a drag/swipe gesture and ignored.
+
+--------------------------------------------------------------------------------
+3. CONTROL & KEYBOARD SHORTCUT CANCELLATIONS
+--------------------------------------------------------------------------------
+- Escape Key Pressed:
+  * Trigger: Pressing `Escape` while in build mode.
+  * Result: Cancels build mode (`cancelBuildMode()`) and hides hologram preview.
+
+- Hotkey 'O' Build Outside Hover Bounds:
+  * Trigger: Pressing keyboard hotkey 'O' when the mouse is off-canvas or `hoverGridCoord` is (-1, -1).
+  * Result: Build attempt fails with console warning.
+
+--------------------------------------------------------------------------------
+SUMMARY QUICK TROUBLESHOOTING CHECKLIST
+--------------------------------------------------------------------------------
+1. Do you have enough Biolum credits? (Check gold amount vs tower cost)
+2. Is the cell empty? (Ensure no trees, rocks, existing towers, or meteors)
+3. Are you blocking the enemy path completely? (Leave at least one open path to HQ)
+4. Are you trying to build a Water Pump away from water or an Argon Harvester on land?
+5. Did you drag/shift your mouse slightly while clicking? (Keep cursor still when clicking canvas)
+6. Did you click an HTML UI element instead of direct canvas ground?
+7. Did you re-click the tower card, turning build mode off?

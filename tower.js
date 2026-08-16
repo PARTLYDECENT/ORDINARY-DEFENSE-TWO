@@ -23,6 +23,11 @@ window.SporeTower = class SporeTower {
                 this.scarab = new window.ScarabHarvester(scene, this);
             }
         }
+        if (this.type === 'iron_extractor') {
+            if (window.IronExtractorVehicle) {
+                this.extractorVehicle = new window.IronExtractorVehicle(scene, this);
+            }
+        }
     }
 
     buildMesh() {
@@ -1476,6 +1481,22 @@ window.SporeTower = class SporeTower {
             this.muzzleFlashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.01, 4, 4), new THREE.MeshBasicMaterial({ visible: false }));
             group.add(this.turretHead);
 
+        } else if (this.type === 'iron_extractor') {
+            // Anchor Pad Station for Mobile Colony Extractor MK-IV
+            const anchorGeo = new THREE.CylinderGeometry(0.5, 0.55, 0.05, 8);
+            const anchorMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.8 });
+            const anchor = new THREE.Mesh(anchorGeo, anchorMat);
+            anchor.position.y = 0.025;
+            group.add(anchor);
+
+            this.miningLight = new THREE.PointLight(0xd35400, 0, 1);
+            this.turretHead = new THREE.Group();
+            this.pulseCore = anchor;
+            this.chestLight = this.miningLight;
+            this.muzzleFlash = new THREE.PointLight(0xd35400, 0, 1);
+            this.muzzleFlashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.01, 4, 4), new THREE.MeshBasicMaterial({ visible: false }));
+            group.add(this.turretHead);
+
         } else {
             // ==========================================
             // GATLING GUN / HEAVY MACHINE GUN (Realism)
@@ -1686,6 +1707,15 @@ window.SporeTower = class SporeTower {
     }
 
     update(dt) {
+        if (this.type === 'iron_extractor') {
+            if (this.extractorVehicle) {
+                this.extractorVehicle.update(dt);
+            }
+            if (this.miningLight) {
+                this.miningLight.intensity = 1.2 + 0.6 * Math.sin(Date.now() * 0.008);
+            }
+            return;
+        }
         if (this.type === 'atmos_generator') {
             if (this.disabledTimer > 0) {
                 this.disabledTimer -= dt;
@@ -2018,6 +2048,11 @@ window.SporeTower = class SporeTower {
             if (this.launcherTube) {
                 this.launcherTube.rotation.z = Math.sin(Date.now() * 0.001) * 0.1;
             }
+        } else if (this.type === 'iron_extractor') {
+            if (this.extractorVehicle) {
+                this.extractorVehicle.update(dt);
+            }
+            return;
         }
 
         // Animate targeting sensor pulse
@@ -2398,6 +2433,10 @@ window.SporeTower = class SporeTower {
         if (this.scarab) {
             this.scarab.destroy();
             this.scarab = null;
+        }
+        if (this.extractorVehicle) {
+            this.extractorVehicle.destroy();
+            this.extractorVehicle = null;
         }
         if (this.drones) {
             this.drones.forEach(d => d.destroy());

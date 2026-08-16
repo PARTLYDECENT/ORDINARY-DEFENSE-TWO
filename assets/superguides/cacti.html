@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procedural Gaussian Splat Alien Cacti</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+        }
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2rem;
+            box-sizing: border-box;
+        }
+        .glass-panel {
+            background: rgba(10, 10, 15, 0.6);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            pointer-events: auto;
+            color: white;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+        .loading-text {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 0.5; }
+            50% { opacity: 1; }
+            100% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer">
+        <div class="glass-panel max-w-sm">
+            <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-green-400 to-emerald-600 mb-2">
+                Massive Green Cacti
+            </h1>
+            <p class="text-sm text-gray-300 mb-4">
+                Procedurally grown via <span class="text-emerald-300 font-semibold">Space Colonization</span> using <span id="splat-count" class="font-mono text-emerald-300">0</span> splats. 
+                Drag to rotate, scroll to zoom.
+            </p>
+            <button id="regenerate-btn" class="w-full py-2 px-4 bg-white/10 hover:bg-white/20 transition-colors rounded-lg text-sm font-semibold tracking-wider uppercase border border-white/10">
+                Grow New Cactus
+            </button>
+        </div>
+        
+        <div class="glass-panel self-end text-xs text-gray-400 text-right">
+            <p>Real-time WebGL Point Cloud Rendering</p>
+            <p>Custom Gaussian Fragment Shader</p>
+        </div>
+    </div>
+
+    <!-- Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Include Three.js and OrbitControls from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        
+        let scene, camera, renderer, controls, splatMesh;
+        let animationId;
+        const TARGET_SPLATS = 800000; // Target number of splats (points)
+        let timeUniform = { value: 0.0 };
+
+        // Gaussian Splat Vertex Shader
+        // Modifies size based on depth and applies a gentle "breathing" animation
+        const splatVertexShader = `
+            uniform float uTime;
+            attribute float size;
+            attribute vec3 customColor;
+            attribute float opacity;
+            
+            varying vec3 vColor;
+            varying float vOpacity;
+            
+            void main() {
+                vColor = customColor;
+                vOpacity = opacity;
+                
+                // Organic breathing animation based on height and time
+                vec3 pos = position;
+                float breath = sin(pos.y * 0.5 + uTime * 2.0) * 0.05;
+                pos.x += pos.x * breath;
+                pos.z += pos.z * breath;
+
+                vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                
+                // Calculate point size with perspective attenuation
+                gl_PointSize = size * (300.0 / -mvPosition.z);
+                gl_Position = projectionMatrix * mvPosition;
+            }
+        `;
+
+        // Gaussian Splat Fragment Shader
+        // Renders the point as a soft Gaussian blob instead of a hard square
+        const splatFragmentShader = `
+            varying vec3 vColor;
+            varying float vOpacity;
+            
+            void main() {
+                // Distance from center of the point
+                vec2 uv = gl_PointCoord.xy - vec2(0.5);
+                float distSq = dot(uv, uv);
+                
+                // Gaussian falloff function: exp(-x^2 / 2*sigma^2)
+                // The constant multiplier adjusts the softness/spread
+                float gaussian = exp(-distSq * 25.0); 
+                float alpha = gaussian * vOpacity;
+                
+                // Higher discard threshold fixes depth sorting artifacts 
+                // when using depthWrite: true without CPU sorting
+                if (alpha < 0.4) discard;
+                
+                // Output standard colors
+                gl_FragColor = vec4(vColor, alpha);
+            }
+        `;
+
+
+        // Seeded random number generator for reproducible procedural shapes
+        let seed = Math.random() * 10000;
+        function random() {
+            let x = Math.sin(seed++) * 10000;
+            return x - Math.floor(x);
+        }
+
+        function randomRange(min, max) {
+            return min + random() * (max - min);
+        }
+
+        // Color interpolation utility
+        function lerpColor(c1, c2, t) {
+            return {
+                r: c1.r + (c2.r - c1.r) * t,
+                g: c1.g + (c2.g - c1.g) * t,
+                b: c1.b + (c2.b - c1.b) * t
+            };
+        }
+
+        // Hex to RGB object
+        function hexToRgb(hex) {
+            let bigint = parseInt(hex.replace('#', ''), 16);
+            return {
+                r: ((bigint >> 16) & 255) / 255,
+                g: ((bigint >> 8) & 255) / 255,
+                b: (bigint & 255) / 255
+            };
+        }
+
+        const palettes = [
+            { base: '#153315', mid: '#2c6b2c', tip: '#549c54', spine: '#e6dfb3' }, // Saguaro Green
+            { base: '#1c3620', mid: '#387042', tip: '#6eb87a', spine: '#d9d0a7' }, // Desert Sage
+            { base: '#0f2912', mid: '#1e5e26', tip: '#42a851', spine: '#f0e6c5' }  // Deep Emerald
+        ];
+
+        function generateSpaceColonizationCacti() {
+            if (splatMesh) {
+                scene.remove(splatMesh);
+                splatMesh.geometry.dispose();
+                splatMesh.material.dispose();
+            }
+
+            const positions = new Float32Array(TARGET_SPLATS * 3);
+            const colors = new Float32Array(TARGET_SPLATS * 3);
+            const sizes = new Float32Array(TARGET_SPLATS);
+            const opacities = new Float32Array(TARGET_SPLATS);
+            
+            let currentSplatIndex = 0;
+
+            function addSplat(x, y, z, color, size, opacity) {
+                if (currentSplatIndex >= TARGET_SPLATS) return;
+                const i3 = currentSplatIndex * 3;
+                positions[i3] = x;
+                positions[i3 + 1] = y;
+                positions[i3 + 2] = z;
+                colors[i3] = color.r;
+                colors[i3 + 1] = color.g;
+                colors[i3 + 2] = color.b;
+                sizes[currentSplatIndex] = size;
+                opacities[currentSplatIndex] = opacity;
+                currentSplatIndex++;
+            }
+
+            let attractors = [];
+            const maxHeight = randomRange(35, 50); // Massive height
+            const trunkRadius = randomRange(2.5, 3.5);
+
+            // 1. Trunk Attractors (Cylinder forming the core)
+            for(let i = 0; i < 2500; i++) {
+                let y = randomRange(0, maxHeight);
+                let a = randomRange(0, Math.PI * 2);
+                let r = Math.sqrt(random()) * trunkRadius;
+                attractors.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
+            }
+
+            // 2. Arm Attractors (Curved outward and upward branches)
+            let numArms = Math.floor(randomRange(2, 6));
+            for(let i = 0; i < numArms; i++) {
+                let startY = randomRange(maxHeight * 0.2, maxHeight * 0.6);
+                let angle = randomRange(0, Math.PI * 2);
+                let armLength = randomRange(15, 25);
+                let armRadius = trunkRadius * 0.7;
+
+                for(let j = 0; j < 1500; j++) {
+                    let t = random();
+                    let yOffset = Math.pow(t, 1.5) * armLength; // Exponential curve up
+                    let outOffset = Math.sin(t * Math.PI) * (armLength * 0.6); // Curves out then stops going out
+
+                    let cx = Math.cos(angle) * outOffset;
+                    let cz = Math.sin(angle) * outOffset;
+                    let cy = startY + yOffset;
+
+                    let a = randomRange(0, Math.PI * 2);
+                    let r = Math.sqrt(random()) * armRadius;
+                    attractors.push(new THREE.Vector3(
+                        cx + Math.cos(a) * r,
+                        cy,
+                        cz + Math.sin(a) * r
+                    ));
+                }
+            }
+
+            let nodes = [];
+            nodes.push({ pos: new THREE.Vector3(0, 0, 0), parent: -1, pull: new THREE.Vector3(), count: 0 });
+
+            const killDist = 2.5;
+            const infDist = 12.0;
+            const stepSize = 0.8;
+            let iterations = 0;
+
+            // Algorithm loop: nodes grow towards nearby attractors
+            while(attractors.length > 0 && iterations < 200) {
+                let activeAttractors = [];
+                for(let i = 0; i < attractors.length; i++) {
+                    let att = attractors[i];
+                    let closestNode = -1;
+                    let minDist = Infinity;
+
+                    for(let j = 0; j < nodes.length; j++) {
+                        let d = att.distanceTo(nodes[j].pos);
+                        if(d < minDist) {
+                            minDist = d;
+                            closestNode = j;
+                        }
+                    }
+
+                    if(minDist < killDist) {
+                        // Attractor reached, kill it (do not add to active array)
+                    } else if(minDist < infDist && closestNode !== -1) {
+                        let dir = new THREE.Vector3().subVectors(att, nodes[closestNode].pos).normalize();
+                        nodes[closestNode].pull.add(dir);
+                        nodes[closestNode].count++;
+                        activeAttractors.push(att);
+                    } else {
+                        activeAttractors.push(att);
+                    }
+                }
+                attractors = activeAttractors;
+
+                let newNodesCount = 0;
+                let numCurrentNodes = nodes.length;
+                for(let j = 0; j < numCurrentNodes; j++) {
+                    if(nodes[j].count > 0) {
+                        let avgDir = nodes[j].pull.divideScalar(nodes[j].count).normalize();
+                        let nextPos = new THREE.Vector3().copy(nodes[j].pos).add(avgDir.multiplyScalar(stepSize));
+                        nodes.push({ pos: nextPos, parent: j, pull: new THREE.Vector3(), count: 0 });
+                        
+                        nodes[j].pull.set(0,0,0);
+                        nodes[j].count = 0;
+                        newNodesCount++;
+                    }
+                }
+
+                if(newNodesCount === 0) break;
+                iterations++;
+            }
+
+            const palette = palettes[Math.floor(randomRange(0, palettes.length))];
+            const cBase = hexToRgb(palette.base);
+            const cMid = hexToRgb(palette.mid);
+            const cTip = hexToRgb(palette.tip);
+            const cSpine = hexToRgb(palette.spine);
+            const cSap = hexToRgb('#ccff00'); // Glowing neon sap for exposed interior
+
+            // Fake directional sun to calculate primitive lighting/shadows on the points
+            const sunDir = new THREE.Vector3(1.0, 1.0, 0.5).normalize();
+            
+            // Distribute splats among the generated skeleton nodes
+            const splatsPerNode = Math.floor((TARGET_SPLATS - 50000) / nodes.length); // Save 50k for ground
+            const numRibs = Math.floor(randomRange(10, 16));
+
+            // CSG Cutout generation (Spherical volumes representing missing chunks)
+            const cutouts = [];
+            const numCutouts = Math.floor(randomRange(6, 14));
+            for(let i = 0; i < numCutouts; i++) {
+                // Center the cutout somewhere randomly on a skeleton node
+                const targetNode = nodes[Math.floor(randomRange(0, nodes.length))];
+                cutouts.push({
+                    x: targetNode.pos.x + randomRange(-2.5, 2.5),
+                    y: targetNode.pos.y + randomRange(-2.5, 2.5),
+                    z: targetNode.pos.z + randomRange(-2.5, 2.5),
+                    radius: randomRange(2.5, 6.0)
+                });
+            }
+
+            for(let i = 0; i < nodes.length; i++) {
+                let n = nodes[i];
+                let heightRatio = Math.min(1.0, n.pos.y / maxHeight);
+                
+                // Base green gradient based on height
+                let baseColor = (heightRatio < 0.5) 
+                    ? lerpColor(cBase, cMid, heightRatio * 2) 
+                    : lerpColor(cMid, cTip, (heightRatio - 0.5) * 2);
+
+                // Taper thickness near the top of branches
+                let localRadius = trunkRadius;
+                if (heightRatio > 0.8) {
+                    localRadius *= (1.0 - (heightRatio - 0.8) * 4.0);
+                }
+                localRadius = Math.max(0.5, localRadius);
+
+                for(let s = 0; s < splatsPerNode; s++) {
+                    let angle = randomRange(0, Math.PI * 2);
+                    // Bias towards the outer surface for a solid look, but keep some inner volume
+                    let rDist = Math.pow(random(), 0.3); 
+                    
+                    // Distinct cactus ribs mathematically applied
+                    let ribFactor = 1.0 + 0.15 * Math.sin(numRibs * angle);
+                    let finalRadius = localRadius * rDist * ribFactor;
+
+                    let px = n.pos.x + Math.cos(angle) * finalRadius;
+                    let pz = n.pos.z + Math.sin(angle) * finalRadius;
+                    let py = n.pos.y + randomRange(-stepSize, stepSize);
+
+                    // --- CSG CUTOUT LOGIC ---
+                    let inCutout = false;
+                    let distToCutoutEdge = Infinity;
+                    for(let c = 0; c < cutouts.length; c++) {
+                        let dx = px - cutouts[c].x;
+                        let dy = py - cutouts[c].y;
+                        let dz = pz - cutouts[c].z;
+                        let distSq = dx*dx + dy*dy + dz*dz;
+                        let radiusSq = cutouts[c].radius * cutouts[c].radius;
+                        
+                        if (distSq < radiusSq) {
+                            inCutout = true; // Point falls inside the void
+                            break;
+                        } else {
+                            let dist = Math.sqrt(distSq) - cutouts[c].radius;
+                            if (dist < distToCutoutEdge) {
+                                distToCutoutEdge = dist; // Track closest distance to edge for sap blending
+                            }
+                        }
+                    }
+
+                    // Perform volumetric subtract by skipping this splat entirely
+                    if (inCutout) continue;
+                    // ------------------------
+
+                    let normal = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+                    let diffuse = Math.max(0.0, normal.dot(sunDir));
+                    let ambient = 0.3; // Increased ambient light
+                    let ao = 0.5 + (rDist * 0.5); // Softer Ambient Occlusion inside the cactus
+                    
+                    let lightIntensity = (ambient + diffuse * 0.7) * ao;
+                    let color = {
+                        r: Math.min(1, baseColor.r * lightIntensity * 1.2), // Toned down to retain deep greens
+                        g: Math.min(1, baseColor.g * lightIntensity * 1.2),
+                        b: Math.min(1, baseColor.b * lightIntensity * 1.2)
+                    };
+
+                    // Blend with glowing sap color near the edge of the CSG cutouts
+                    if (distToCutoutEdge < 0.8) {
+                        let t = 1.0 - (distToCutoutEdge / 0.8); // 0 to 1
+                        color = lerpColor(color, cSap, t * 0.9); // glowing visceral edge
+                    }
+
+                    let isRidge = Math.sin(numRibs * angle) > 0.85;
+                    let isSurface = rDist > 0.95;
+
+                    // Wickeder Spines (Clusters of needles protruding outward)
+                    if (isRidge && isSurface && random() > 0.985) {
+                        let spineLength = randomRange(2.0, 4.5); // Long needles
+                        let spineSegments = Math.floor(randomRange(5, 9));
+                        
+                        // Splay direction slightly away from normal to look chaotic
+                        let dirX = normal.x + randomRange(-0.25, 0.25);
+                        let dirY = randomRange(-0.2, 0.5); // Tend to point upwards slightly
+                        let dirZ = normal.z + randomRange(-0.25, 0.25);
+                        
+                        // Normalize the needle direction
+                        let len = Math.sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ);
+                        dirX /= len; dirY /= len; dirZ /= len;
+                        
+                        for(let sp = 0; sp < spineSegments; sp++) {
+                            let spT = sp / spineSegments;
+                            let sx = px + dirX * spineLength * spT;
+                            let sy = py + dirY * spineLength * spT;
+                            let sz = pz + dirZ * spineLength * spT;
+                            
+                            // Splat size shrinks dramatically towards the pointy tip
+                            let spSize = randomRange(1.5, 3.0) * (1.0 - (spT * 0.8));
+                            addSplat(sx, sy, sz, cSpine, spSize, 0.95);
+                        }
+                    } else {
+                        // Regular plant matter
+                        addSplat(px, py, pz, color, randomRange(1.5, 4.0), randomRange(0.6, 1.0));
+                    }
+                }
+            }
+
+            const groundPoints = 50000;
+            const floorColor = hexToRgb('#1a2215'); // Changed to a darker olive/soil
+            for (let i = 0; i < groundPoints; i++) {
+                const angle = randomRange(0, Math.PI * 2);
+                const rad = Math.sqrt(random()) * 40; 
+                const px = Math.cos(angle) * rad;
+                const pz = Math.sin(angle) * rad;
+                const py = randomRange(-1.0, 0.5);
+                
+                let distFade = 1.0 - (rad / 40);
+                // Increased opacity to ensure the ground survives the new shader discard threshold
+                addSplat(px, py, pz, floorColor, randomRange(3.0, 10.0), randomRange(0.7, 1.0) * distFade);
+            }
+
+            document.getElementById('splat-count').innerText = currentSplatIndex.toLocaleString();
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions.slice(0, currentSplatIndex * 3), 3));
+            geometry.setAttribute('customColor', new THREE.BufferAttribute(colors.slice(0, currentSplatIndex * 3), 3));
+            geometry.setAttribute('size', new THREE.BufferAttribute(sizes.slice(0, currentSplatIndex), 1));
+            geometry.setAttribute('opacity', new THREE.BufferAttribute(opacities.slice(0, currentSplatIndex), 1));
+
+            const material = new THREE.ShaderMaterial({
+                uniforms: { uTime: timeUniform },
+                vertexShader: splatVertexShader,
+                fragmentShader: splatFragmentShader,
+                transparent: true,
+                depthWrite: true, // Crucial for normal blending
+                blending: THREE.NormalBlending, // Removed AdditiveBlending to stop the bright white glow
+                vertexColors: true
+            });
+
+            splatMesh = new THREE.Points(geometry, material);
+            splatMesh.position.y = -15; // Shift down slightly due to massive scale
+            scene.add(splatMesh);
+        }
+
+        function init() {
+            // Setup Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x050805); // Darker greenish black space
+            scene.fog = new THREE.FogExp2(0x050805, 0.008);
+
+            // Setup Camera (Pulled further back for massive cacti)
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 15, 60);
+
+            // Setup Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // Setup Controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.autoRotate = true;
+            controls.autoRotateSpeed = 0.3;
+            controls.maxPolarAngle = Math.PI / 2 + 0.1; // Don't allow going too far below ground
+
+            // Generate geometry using space colonization
+            seed = Math.random() * 10000;
+            generateSpaceColonizationCacti();
+
+            // Event Listeners
+            window.addEventListener('resize', onWindowResize, false);
+            
+            document.getElementById('regenerate-btn').addEventListener('click', () => {
+                seed = Math.random() * 10000;
+                generateSpaceColonizationCacti();
+            });
+
+            // Start Animation Loop
+            animate();
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            animationId = requestAnimationFrame(animate);
+            
+            // Update time uniform for vertex breathing animation
+            timeUniform.value = clock.getElapsedTime();
+
+            controls.update(); // required if controls.enableDamping or controls.autoRotate are set
+            
+            renderer.render(scene, camera);
+        }
+
+        // Wait for window load to ensure container exists and Three.js is ready
+        window.onload = function() {
+            init();
+        };
+
+    </script>
+</body>
+</html>

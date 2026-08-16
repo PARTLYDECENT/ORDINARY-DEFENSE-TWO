@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procedural 3D Helicopter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #87CEEB; /* Sky blue fallback */
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+        .ui-panel {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div class="absolute top-4 left-4 ui-panel text-white p-4 rounded-xl shadow-2xl pointer-events-none max-w-sm">
+        <h1 class="text-2xl font-bold mb-2 flex items-center gap-2">
+            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M21.9 14.1L20 12.8V10c0-1.1-.9-2-2-2h-3V6.8c.6-.2 1-.8 1-1.4 0-.8-.7-1.5-1.5-1.5h-5C8.7 3.9 8 4.6 8 5.4c0 .6.4 1.2 1 1.4V8H6c-1.1 0-2 .9-2 2v2.8l-1.9 1.3c-.6.4-.8 1.3-.4 1.9.4.6 1.3.8 1.9.4L6 14.7V17c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2v-2.3l2.4 1.7c.6.4 1.4.2 1.8-.4.4-.7.1-1.5-.5-1.9zM10 5.4c0-.2.2-.4.5-.4h5c.3 0 .5.2.5.4s-.2.4-.5.4h-5c-.3 0-.5-.2-.5-.4zm8 11.6H8V10h10v7z"/></svg>
+            HeliSim 3D
+        </h1>
+        <p class="text-sm text-gray-300 mb-4">Procedurally generated flight environment.</p>
+        
+        <div class="grid grid-cols-2 gap-y-2 text-sm">
+            <div class="font-semibold text-gray-400">Pitch / Roll:</div>
+            <div>W A S D</div>
+            <div class="font-semibold text-gray-400">Altitude:</div>
+            <div>Shift / Space</div>
+            <div class="font-semibold text-gray-400">Yaw:</div>
+            <div>Q / E</div>
+            <div class="font-semibold text-gray-400">Camera:</div>
+            <div>Mouse Drag</div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        let scene, camera, renderer, controls;
+        let helicopter, mainRotor, tailRotor;
+        let ground;
+        
+        // Flight physics state
+        const state = {
+            pitch: 0,
+            roll: 0,
+            yaw: 0,
+            velocity: new THREE.Vector3(),
+            rotorSpeed: 0,
+            engineOn: true,
+            isGrounded: true
+        };
+
+        // Keyboard inputs
+        const keys = {
+            w: false, a: false, s: false, d: false,
+            q: false, e: false,
+            Shift: false, ' ': false 
+        };
+
+        init();
+        animate();
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            // Scene setup
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.FogExp2(0x87CEEB, 0.005); // Add atmospheric perspective
+
+            // Camera setup
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(-8, 5, -8);
+
+            // Renderer setup
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Controls setup
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 - 0.05; // Don't go below ground
+            controls.minDistance = 5;
+            controls.maxDistance = 30;
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(50, 100, 50);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 200;
+            dirLight.shadow.camera.left = -50;
+            dirLight.shadow.camera.right = 50;
+            dirLight.shadow.camera.top = 50;
+            dirLight.shadow.camera.bottom = -50;
+            scene.add(dirLight);
+
+            createEnvironment();
+
+            createHelicopter();
+
+            setupInputs();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function createEnvironment() {
+            // Ground Plane
+            const groundGeo = new THREE.PlaneGeometry(1000, 1000);
+            const groundMat = new THREE.MeshStandardMaterial({ 
+                color: 0x4a5d23, // Muted grassy green
+                roughness: 0.8,
+                metalness: 0.1
+            });
+            ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Grid overlay for sense of scale and movement
+            const gridHelper = new THREE.GridHelper(1000, 200, 0x000000, 0x000000);
+            gridHelper.material.opacity = 0.1;
+            gridHelper.material.transparent = true;
+            gridHelper.position.y = 0.01;
+            scene.add(gridHelper);
+
+            // Helipad
+            const padGeo = new THREE.CircleGeometry(4, 32);
+            const padMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.9 });
+            const helipad = new THREE.Mesh(padGeo, padMat);
+            helipad.rotation.x = -Math.PI / 2;
+            helipad.position.y = 0.02;
+            helipad.receiveShadow = true;
+            scene.add(helipad);
+
+            // H marking on helipad
+            const hGeo = new THREE.PlaneGeometry(3, 3);
+            
+            // Procedurally generating the "H" shape using a canvas texture
+            const canvas = document.createElement('canvas');
+            canvas.width = 256; canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#333';
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.fillStyle = 'yellow';
+            ctx.fillRect(64, 40, 32, 176); // Left bar
+            ctx.fillRect(160, 40, 32, 176); // Right bar
+            ctx.fillRect(64, 112, 128, 32); // Center bar
+            
+            const hTex = new THREE.CanvasTexture(canvas);
+            const hMat = new THREE.MeshBasicMaterial({ map: hTex });
+            const hMesh = new THREE.Mesh(hGeo, hMat);
+            hMesh.rotation.x = -Math.PI / 2;
+            hMesh.position.y = 0.03;
+            scene.add(hMesh);
+
+            // Procedural Trees
+            const treeGroup = new THREE.Group();
+            const trunkGeom = new THREE.CylinderGeometry(0.3, 0.5, 2, 8);
+            const leavesGeom = new THREE.ConeGeometry(2.5, 5, 8);
+            
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 1.0 });
+            const leavesMat = new THREE.MeshStandardMaterial({ color: 0x2e8b57, roughness: 0.8 });
+
+            for(let i=0; i<300; i++) {
+                const x = (Math.random() - 0.5) * 400;
+                const z = (Math.random() - 0.5) * 400;
+                
+                // Keep clear of helipad
+                if (Math.abs(x) < 15 && Math.abs(z) < 15) continue;
+
+                const tree = new THREE.Group();
+                tree.position.set(x, 0, z);
+
+                const trunk = new THREE.Mesh(trunkGeom, trunkMat);
+                trunk.position.y = 1;
+                trunk.castShadow = true;
+                trunk.receiveShadow = true;
+
+                const leaves = new THREE.Mesh(leavesGeom, leavesMat);
+                leaves.position.y = 4.5;
+                leaves.castShadow = true;
+                leaves.receiveShadow = true;
+
+                tree.add(trunk);
+                tree.add(leaves);
+                
+                // Random scale and rotation for variety
+                const scale = 0.5 + Math.random() * 0.8;
+                tree.scale.set(scale, scale, scale);
+                tree.rotation.y = Math.random() * Math.PI;
+
+                treeGroup.add(tree);
+            }
+            scene.add(treeGroup);
+        }
+
+        function createHelicopter() {
+            helicopter = new THREE.Group();
+            // Start slightly above ground on the helipad
+            helicopter.position.set(0, 0.45, 0); 
+            
+            const colors = {
+                body: 0xc3b091,   // Desert Tan
+                glass: 0x111111,  // Dark Tinted Glass
+                metal: 0x666666,  // Grey structural metal
+                blades: 0x050505, // Pitch black solid blades
+                accents: 0xffffff // White stripes
+            };
+
+            // Procedural PBR Texture Generation for the Body
+            function generatePBRBodyMaterial() {
+                const size = 512;
+                
+                // 1. Albedo (Color) Map with wear/dirt
+                const canvasAlbedo = document.createElement('canvas');
+                canvasAlbedo.width = size; canvasAlbedo.height = size;
+                const ctxA = canvasAlbedo.getContext('2d');
+                ctxA.fillStyle = '#c3b091'; // Desert Tan
+                ctxA.fillRect(0, 0, size, size);
+                
+                // Procedural noise/scratches
+                for(let i=0; i<12000; i++) {
+                    ctxA.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)';
+                    ctxA.fillRect(Math.random()*size, Math.random()*size, 2, 2);
+                }
+                
+                // 2. Bump/Roughness Map for Panel Lines and Rivets
+                const canvasBump = document.createElement('canvas');
+                canvasBump.width = size; canvasBump.height = size;
+                const ctxB = canvasBump.getContext('2d');
+                ctxB.fillStyle = '#888888'; // Mid-level gray base
+                ctxB.fillRect(0, 0, size, size);
+                
+                ctxB.fillStyle = '#000000'; // Dark for indentations (bump down)
+                // Draw a grid of structural panels and rivets
+                for(let i=0; i<size; i+=128) {
+                    ctxB.fillRect(i, 0, 4, size); // Vertical lines
+                    ctxB.fillRect(0, i, size, 4); // Horizontal lines
+                    
+                    for(let j=16; j<size; j+=16) {
+                        ctxB.beginPath(); ctxB.arc(i - 6, j, 2.5, 0, Math.PI*2); ctxB.fill();
+                        ctxB.beginPath(); ctxB.arc(i + 10, j, 2.5, 0, Math.PI*2); ctxB.fill();
+                    }
+                }
+
+                const texAlbedo = new THREE.CanvasTexture(canvasAlbedo);
+                texAlbedo.wrapS = THREE.RepeatWrapping; texAlbedo.wrapT = THREE.RepeatWrapping;
+                texAlbedo.repeat.set(2, 2); 
+                
+                const texBump = new THREE.CanvasTexture(canvasBump);
+                texBump.wrapS = THREE.RepeatWrapping; texBump.wrapT = THREE.RepeatWrapping;
+                texBump.repeat.set(2, 2);
+
+                return new THREE.MeshStandardMaterial({
+                    map: texAlbedo,
+                    roughnessMap: texBump,
+                    bumpMap: texBump,
+                    bumpScale: 0.02,
+                    metalness: 0.3,
+                    roughness: 0.8
+                });
+            }
+
+            // Texture generation for the side text
+            function generateTextDecal() {
+                const canvas = document.createElement('canvas');
+                canvas.width = 512; canvas.height = 128;
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, 512, 128); // Transparent background
+                
+                ctx.font = '900 64px Inter, sans-serif';
+                ctx.fillStyle = '#1e1e1e'; // Tactical dark grey for Desert Tan
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                // Subtle drop shadow/bevel to pop against the detailed PBR body
+                ctx.shadowColor = 'rgba(255,255,255,0.3)';
+                ctx.shadowBlur = 2;
+                ctx.shadowOffsetX = 1;
+                ctx.shadowOffsetY = 1;
+                
+                // Spaced out text for aesthetic style
+                ctx.fillText('K O M O R E B I', 256, 64);
+                
+                return new THREE.MeshStandardMaterial({
+                    map: new THREE.CanvasTexture(canvas),
+                    transparent: true,
+                    roughness: 0.4,
+                    metalness: 0.1
+                });
+            }
+
+            const mats = {
+                body: generatePBRBodyMaterial(),
+                glass: new THREE.MeshStandardMaterial({ color: colors.glass, roughness: 0.1, metalness: 0.8, transparent: true, opacity: 0.8 }),
+                metal: new THREE.MeshStandardMaterial({ color: colors.metal, roughness: 0.6, metalness: 0.7 }),
+                blade: new THREE.MeshStandardMaterial({ color: colors.blades, roughness: 1.0, metalness: 0.0 }), // Made non-reflective
+                white: new THREE.MeshStandardMaterial({ color: colors.accents, roughness: 0.4 })
+            };
+
+            // 1. Main Fuselage (Body)
+            const bodyGeo = new THREE.BoxGeometry(1.2, 1.4, 3.2);
+            // Beveling/Rounding the box slightly using a generic box
+            const bodyMesh = new THREE.Mesh(bodyGeo, mats.body);
+            bodyMesh.position.y = 1.0;
+            
+            // Nose (Cockpit area)
+            const noseGeo = new THREE.CylinderGeometry(0.6, 0.6, 1.2, 16);
+            noseGeo.rotateZ(Math.PI / 2);
+            const noseMesh = new THREE.Mesh(noseGeo, mats.body);
+            noseMesh.position.set(0, 1.0, 1.6);
+            
+            // Cockpit Glass
+            const glassGeo = new THREE.BoxGeometry(1.0, 0.8, 1.4);
+            const glassMesh = new THREE.Mesh(glassGeo, mats.glass);
+            glassMesh.position.set(0, 1.3, 1.2);
+            
+            // Tail Boom
+            const boomGeo = new THREE.BoxGeometry(0.3, 0.4, 3.5);
+            const boomMesh = new THREE.Mesh(boomGeo, mats.body);
+            boomMesh.position.set(0, 1.2, -2.5);
+
+            // Tail Fin (Vertical)
+            const finGeo = new THREE.BoxGeometry(0.1, 1.5, 0.8);
+            const finMesh = new THREE.Mesh(finGeo, mats.body);
+            finMesh.position.set(0, 1.6, -4.0);
+            
+            // Tail Wing (Horizontal stabilizer)
+            const hWingGeo = new THREE.BoxGeometry(1.5, 0.05, 0.4);
+            const hWingMesh = new THREE.Mesh(hWingGeo, mats.body);
+            hWingMesh.position.set(0, 1.2, -3.5);
+
+            // KOMOREBI Text Decals attached slightly outside the body to prevent Z-fighting
+            const decalGeo = new THREE.PlaneGeometry(2.6, 0.65);
+            const decalMat = generateTextDecal();
+            
+            const decalRight = new THREE.Mesh(decalGeo, decalMat);
+            decalRight.position.set(0.605, 1.0, 0); // Positioned slightly off the right side
+            decalRight.rotation.y = Math.PI / 2;    // Faces right (+X)
+            
+            const decalLeft = new THREE.Mesh(decalGeo, decalMat);
+            decalLeft.position.set(-0.605, 1.0, 0); // Positioned slightly off the left side
+            decalLeft.rotation.y = -Math.PI / 2;    // Faces left (-X)
+
+            // Skids
+            const skidGeo = new THREE.CylinderGeometry(0.06, 0.06, 4, 8);
+            skidGeo.rotateX(Math.PI / 2);
+            
+            const skidLeft = new THREE.Mesh(skidGeo, mats.metal);
+            skidLeft.position.set(-0.8, 0.06, 0);
+            const skidRight = new THREE.Mesh(skidGeo, mats.metal);
+            skidRight.position.set(0.8, 0.06, 0);
+            
+            // Skid Struts
+            const strutGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.7, 8);
+            const strutPositions = [
+                [-0.8, 0.4, 1.0], [-0.8, 0.4, -1.0],
+                [0.8, 0.4, 1.0], [0.8, 0.4, -1.0]
+            ];
+            
+            strutPositions.forEach(pos => {
+                const strut = new THREE.Mesh(strutGeo, mats.metal);
+                // Angle them slightly inwards
+                strut.rotation.z = pos[0] < 0 ? -0.2 : 0.2;
+                strut.position.set(pos[0] * 0.9, pos[1], pos[2]);
+                helicopter.add(strut);
+            });
+
+            // Main Rotor System
+            mainRotor = new THREE.Group();
+            mainRotor.position.set(0, 1.8, 0);
+            
+            const mastGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.5, 16);
+            const mastMesh = new THREE.Mesh(mastGeo, mats.metal);
+            mastMesh.position.y = 0.25;
+            mainRotor.add(mastMesh);
+
+            const hubGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.1, 16);
+            const hubMesh = new THREE.Mesh(hubGeo, mats.metal);
+            hubMesh.position.y = 0.5;
+            mainRotor.add(hubMesh);
+
+            // 4 Blades (Shorter, wider, and solid)
+            const bladeGeo = new THREE.BoxGeometry(0.25, 0.04, 2.0);
+            for(let i=0; i<4; i++) {
+                const blade = new THREE.Mesh(bladeGeo, mats.blade);
+                blade.position.y = 0.5;
+                // Offset blade so it spins around the hub
+                blade.geometry.translate(0, 0, 1.0); 
+                blade.rotation.y = (Math.PI / 2) * i;
+                
+                // Yellow tips
+                const tipGeo = new THREE.BoxGeometry(0.27, 0.05, 0.2);
+                const tipMat = new THREE.MeshStandardMaterial({ color: 0xffcc00, roughness: 1.0 });
+                const tip = new THREE.Mesh(tipGeo, tipMat);
+                tip.position.set(0, 0, 1.9);
+                blade.add(tip);
+
+                mainRotor.add(blade);
+            }
+
+            // Tail Rotor System
+            tailRotor = new THREE.Group();
+            // Positioned on the right side of the vertical fin
+            tailRotor.position.set(0.1, 2.0, -4.1);
+            
+            const tailMastGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8);
+            tailMastGeo.rotateZ(Math.PI / 2);
+            const tailMastMesh = new THREE.Mesh(tailMastGeo, mats.metal);
+            tailMastMesh.position.x = 0.15;
+            tailRotor.add(tailMastMesh);
+
+            const tailBladeGeo = new THREE.BoxGeometry(0.06, 0.5, 0.15);
+            for(let i=0; i<2; i++) {
+                const blade = new THREE.Mesh(tailBladeGeo, mats.blade);
+                blade.position.x = 0.3;
+                blade.rotation.x = (Math.PI / 2) * i;
+                tailRotor.add(blade);
+            }
+
+            // Assemble everything
+            helicopter.add(bodyMesh, noseMesh, glassMesh, boomMesh, finMesh, hWingMesh);
+            helicopter.add(decalRight, decalLeft);
+            helicopter.add(skidLeft, skidRight);
+            helicopter.add(mainRotor, tailRotor);
+
+            // Enable shadows for all parts
+            helicopter.traverse(child => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                }
+            });
+
+            // Make the helicopter face away from camera initially (-Z is default forward in ThreeJS, but we built nose facing +Z. Let's rotate it)
+            helicopter.rotation.y = Math.PI;
+
+            scene.add(helicopter);
+        }
+
+        function setupInputs() {
+            document.addEventListener('keydown', (e) => {
+                const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+                if (keys.hasOwnProperty(key)) keys[key] = true;
+            });
+
+            document.addEventListener('keyup', (e) => {
+                const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+                if (keys.hasOwnProperty(key)) keys[key] = false;
+            });
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Time delta (simplified fixed step for smooth performance)
+            const dt = 0.016; 
+
+            // Rotor spool up/down
+            if (state.engineOn) {
+                state.rotorSpeed = THREE.MathUtils.lerp(state.rotorSpeed, 0.4, dt * 1.5);
+            }
+
+            // Spin Rotors
+            if (mainRotor && tailRotor) {
+                // Main rotor spins around Y
+                mainRotor.rotation.y += state.rotorSpeed;
+                // Tail rotor spins around X
+                tailRotor.rotation.x += state.rotorSpeed * 4; // Tail rotor spins faster
+            }
+
+            // Flight Physics & Control Logic
+            if (helicopter) {
+                // Only allow flight if rotors are fast enough
+                const canFly = state.rotorSpeed > 0.3;
+                
+                // Target orientation based on input
+                let targetPitch = 0;
+                let targetRoll = 0;
+                let yawInput = 0;
+                let thrust = 0;
+
+                if (canFly) {
+                    if (keys.w) targetPitch = 0.3; // Pitch forward (nose down)
+                    if (keys.s) targetPitch = -0.3; // Pitch back
+                    if (keys.a) targetRoll = 0.3;  // Roll left
+                    if (keys.d) targetRoll = -0.3; // Roll right
+                    if (keys.q) yawInput = 1.5;    // Yaw left
+                    if (keys.e) yawInput = -1.5;   // Yaw right
+                    
+                    if (keys.Shift || keys[' ']) thrust = 15; // Lift up
+                    if (keys.s && helicopter.position.y > 0.5) thrust -= 5; // Slight descent assist with back key if high up (optional feel)
+                    // If grounded and no thrust, keep thrust 0. If hovering, counteract gravity.
+                    if (!state.isGrounded && !keys.Shift && !keys[' ']) thrust = 9.81; // Hover thrust counteracts gravity perfectly for arcade feel
+                }
+
+                // Smoothly interpolate current pitch/roll to target
+                state.pitch = THREE.MathUtils.lerp(state.pitch, targetPitch, dt * 3);
+                state.roll = THREE.MathUtils.lerp(state.roll, targetRoll, dt * 3);
+                
+                // Apply rotation
+                helicopter.rotation.z = state.roll;
+                // Since our model nose is +Z, pitching nose down means positive X rotation. 
+                // But we rotated the whole group by Math.PI around Y. 
+                // Let's use local rotations relative to the model's current heading.
+                helicopter.rotateX(state.pitch - helicopter.rotation.x); 
+                // A better approach for arcade feel: strictly set X and Z rotations based on input, while letting Y accumulate.
+                helicopter.rotation.set(state.pitch, helicopter.rotation.y + yawInput * dt, state.roll, 'YXZ');
+
+                // Physics Translation
+                const gravity = -9.81;
+                
+                // Acceleration vector
+                const acceleration = new THREE.Vector3(0, gravity + thrust, 0);
+                
+                // If tilting, direct some of the upward thrust horizontally (arcade style vectoring)
+                // Direction vector points "forward" relative to the helicopter's local Z axis
+                const forwardDir = new THREE.Vector3(0, 0, 1).applyEuler(helicopter.rotation);
+                const rightDir = new THREE.Vector3(-1, 0, 0).applyEuler(helicopter.rotation);
+                
+                // Apply horizontal acceleration based on tilt
+                acceleration.add(forwardDir.multiplyScalar(state.pitch * 20));
+                acceleration.add(rightDir.multiplyScalar(state.roll * 20));
+
+                // Add drag to limit max speed and slide
+                const drag = state.velocity.clone().multiplyScalar(-0.5);
+                acceleration.add(drag);
+
+                // Update velocity
+                state.velocity.add(acceleration.multiplyScalar(dt));
+
+                // Update position
+                helicopter.position.add(state.velocity.clone().multiplyScalar(dt));
+
+                // Ground Collision
+                const groundY = 0.45; // Height of skids resting on ground
+                if (helicopter.position.y <= groundY) {
+                    helicopter.position.y = groundY;
+                    state.velocity.y = 0;
+                    
+                    // Friction when grounded
+                    state.velocity.x *= 0.9;
+                    state.velocity.z *= 0.9;
+                    
+                    state.isGrounded = true;
+                    // Auto level when grounded
+                    state.pitch = THREE.MathUtils.lerp(state.pitch, 0, dt * 5);
+                    state.roll = THREE.MathUtils.lerp(state.roll, 0, dt * 5);
+                } else {
+                    state.isGrounded = false;
+                }
+
+                // Camera follow logic
+                // Smoothly follow the helicopter
+                const targetCameraPos = helicopter.position.clone();
+                // Add a small offset to target to look slightly ahead of the heli
+                targetCameraPos.y += 1; 
+                controls.target.lerp(targetCameraPos, 0.1);
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>

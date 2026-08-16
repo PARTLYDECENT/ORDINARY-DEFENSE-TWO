@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procedural Tracked Ore Miner</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #111;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            color: #fff;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2rem;
+            box-sizing: border-box;
+        }
+        .panel {
+            background: rgba(10, 15, 20, 0.7);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(100, 150, 255, 0.2);
+            padding: 1.5rem;
+            border-radius: 12px;
+            pointer-events: auto;
+            max-width: 350px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        h1 {
+            margin: 0 0 0.5rem 0;
+            font-size: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #e0f0ff;
+            border-bottom: 2px solid #d35400;
+            padding-bottom: 0.5rem;
+        }
+        p {
+            margin: 0;
+            font-size: 0.9rem;
+            color: #aaa;
+            line-height: 1.5;
+        }
+        .stats {
+            margin-top: 1rem;
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: #00ffcc;
+        }
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.25rem;
+        }
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+            color: #d35400;
+            transition: opacity 0.5s;
+        }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.module.js",
+                "OrbitControls": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/controls/OrbitControls.js"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="loading">ASSEMBLING RIG...</div>
+    <div id="canvas-container"></div>
+    
+    <div id="ui-layer">
+        <div class="panel">
+            <h1>Colony Extractor MK-IV</h1>
+            <p>Heavy-duty tracked iron ore miner with integrated smelting and storage modules. Designed for harsh exoplanetary environments.</p>
+            <div class="stats">
+                <div class="stat-row"><span>STATUS:</span> <span style="color:#0f0;">ACTIVE MINING</span></div>
+                <div class="stat-row"><span>ORE YIELD:</span> <span id="yield-display">0.00</span> T/H</div>
+                <div class="stat-row"><span>CORE TEMP:</span> <span id="temp-display">850</span> °K</div>
+            </div>
+        </div>
+        <div class="panel" style="align-self: flex-end; text-align: right;">
+            <p>Left Click + Drag to Rotate<br>Scroll to Zoom<br>Right Click + Drag to Pan</p>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'OrbitControls';
+
+        const container = document.getElementById('canvas-container');
+        const loading = document.getElementById('loading');
+        
+        const scene = new THREE.Scene();
+        // Dusty, rusty martian atmosphere
+        scene.background = new THREE.Color(0x3a2018);
+        scene.fog = new THREE.FogExp2(0x3a2018, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(20, 15, 25);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        container.appendChild(renderer.domElement);
+
+        const pmremGenerator = new THREE.PMREMGenerator(renderer);
+        pmremGenerator.compileEquirectangularShader();
+
+        // Generate procedural environment map for metallic reflections
+        function createEnvironment() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            
+            // Martian sky gradient
+            const grad = ctx.createLinearGradient(0, 0, 0, 512);
+            grad.addColorStop(0, '#1a100c'); // dark zenith
+            grad.addColorStop(0.45, '#8a3311'); // martian sunset horizon
+            grad.addColorStop(0.5, '#ffaa55'); // sun glare
+            grad.addColorStop(0.55, '#3a2018'); // ground bounce
+            grad.addColorStop(1, '#0a0503'); // dark ground
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 1024, 512);
+            
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.mapping = THREE.EquirectangularReflectionMapping;
+            return pmremGenerator.fromEquirectangular(tex).texture;
+        }
+        scene.environment = createEnvironment();
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05; // Don't go below ground
+        controls.minDistance = 10;
+        controls.maxDistance = 100;
+        controls.target.set(0, 3, 0);
+
+        // Ambient light
+        const ambientLight = new THREE.HemisphereLight(0xffddaa, 0x3a2018, 0.4);
+        scene.add(ambientLight);
+
+        // Main directional sun
+        const sunLight = new THREE.DirectionalLight(0xffeebb, 1.2);
+        sunLight.position.set(30, 40, 20);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 0.5;
+        sunLight.shadow.camera.far = 100;
+        const d = 25;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        scene.add(sunLight);
+
+        // Refinery Glow Light
+        const refineryGlow = new THREE.PointLight(0xd35400, 2, 15);
+        refineryGlow.position.set(0, 6, -4);
+        scene.add(refineryGlow);
+
+        function createPBRMaterial(opts) {
+            const { baseHex, type, rustLevel = 0.5, scratchLevel = 0.5, repeat = 1, circular = false } = opts;
+            const size = 512;
+            
+            const createCtx = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = size; canvas.height = size;
+                return canvas.getContext('2d');
+            };
+
+            // Create individual canvases for our 4 PBR channels
+            const ctxAlbedo = createCtx();
+            const ctxRough = createCtx();
+            const ctxMetal = createCtx();
+            const ctxBump = createCtx();
+
+            // 1. Fill Bases
+            ctxAlbedo.fillStyle = baseHex;
+            ctxAlbedo.fillRect(0, 0, size, size);
+            
+            if (type === 'painted') {
+                ctxRough.fillStyle = '#999999'; ctxMetal.fillStyle = '#111111'; ctxBump.fillStyle = '#888888';
+            } else if (type === 'metal') {
+                ctxRough.fillStyle = '#666666'; ctxMetal.fillStyle = '#eeeeee'; ctxBump.fillStyle = '#888888';
+            } else if (type === 'track') {
+                ctxRough.fillStyle = '#cccccc'; ctxMetal.fillStyle = '#000000'; ctxBump.fillStyle = '#888888';
+            }
+
+            [ctxRough, ctxMetal, ctxBump].forEach(ctx => ctx.fillRect(0, 0, size, size));
+
+            // 2. Add Track Treads
+            if (type === 'track') {
+                ctxBump.fillStyle = '#ffffff';
+                for(let y=0; y<size; y+=32) {
+                    ctxBump.fillRect(0, y+8, size, 16);
+                }
+            }
+
+            // 3. Add Scratches / Wear (Reveals metal underneath)
+            const numScratches = 500 * scratchLevel;
+            for (let i = 0; i < numScratches; i++) {
+                let x = Math.random() * size;
+                let y = Math.random() * size;
+                let len = Math.random() * 40 + 10;
+                let ang = circular ? 0 : Math.random() * Math.PI * 2;
+                
+                [ctxAlbedo, ctxRough, ctxMetal, ctxBump].forEach(ctx => {
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ang)*len, y + Math.sin(ang)*len);
+                    ctx.lineWidth = Math.random() * 2 + 0.5;
+                });
+                
+                ctxAlbedo.strokeStyle = type === 'painted' ? '#cccccc' : '#ffffff'; ctxAlbedo.stroke();
+                ctxRough.strokeStyle = '#222222'; ctxRough.stroke();
+                ctxMetal.strokeStyle = '#ffffff'; ctxMetal.stroke();
+                ctxBump.strokeStyle = '#333333'; ctxBump.stroke();
+            }
+
+            // 4. Add Rust / Grime Blobs (Destroys metalness, increases roughness)
+            const numBlobs = 60 * rustLevel;
+            for (let i = 0; i < numBlobs; i++) {
+                let x = Math.random() * size;
+                let y = Math.random() * size;
+                let r = Math.random() * 60 + 10;
+                
+                let gAlb = ctxAlbedo.createRadialGradient(x,y,0, x,y,r);
+                gAlb.addColorStop(0, 'rgba(110, 45, 15, 0.85)');
+                gAlb.addColorStop(1, 'rgba(110, 45, 15, 0)');
+                ctxAlbedo.fillStyle = gAlb;
+                ctxAlbedo.beginPath(); ctxAlbedo.arc(x,y,r,0,Math.PI*2); ctxAlbedo.fill();
+
+                let gRgh = ctxRough.createRadialGradient(x,y,0, x,y,r);
+                gRgh.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+                gRgh.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctxRough.fillStyle = gRgh;
+                ctxRough.beginPath(); ctxRough.arc(x,y,r,0,Math.PI*2); ctxRough.fill();
+
+                let gMet = ctxMetal.createRadialGradient(x,y,0, x,y,r);
+                gMet.addColorStop(0, 'rgba(0, 0, 0, 0.9)');
+                gMet.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctxMetal.fillStyle = gMet;
+                ctxMetal.beginPath(); ctxMetal.arc(x,y,r,0,Math.PI*2); ctxMetal.fill();
+
+                let gBmp = ctxBump.createRadialGradient(x,y,0, x,y,r);
+                gBmp.addColorStop(0, 'rgba(200, 200, 200, 0.7)');
+                gBmp.addColorStop(1, 'rgba(128, 128, 128, 0)');
+                ctxBump.fillStyle = gBmp;
+                ctxBump.beginPath(); ctxBump.arc(x,y,r,0,Math.PI*2); ctxBump.fill();
+            }
+
+            const maps = {
+                map: new THREE.CanvasTexture(ctxAlbedo.canvas),
+                roughnessMap: new THREE.CanvasTexture(ctxRough.canvas),
+                metalnessMap: new THREE.CanvasTexture(ctxMetal.canvas),
+                bumpMap: new THREE.CanvasTexture(ctxBump.canvas),
+            };
+
+            Object.values(maps).forEach(t => {
+                t.wrapS = t.wrapT = THREE.RepeatWrapping;
+                t.repeat.set(repeat, repeat);
+                t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            });
+
+            return new THREE.MeshPhysicalMaterial({
+                map: maps.map,
+                roughnessMap: maps.roughnessMap,
+                metalnessMap: maps.metalnessMap,
+                bumpMap: maps.bumpMap,
+                bumpScale: 0.04,
+                clearcoat: type === 'painted' ? 0.4 : 0.0,
+                clearcoatRoughness: 0.7,
+                envMapIntensity: 1.5
+            });
+        }
+
+        const materials = {
+            armor: createPBRMaterial({ baseHex: '#4a5359', type: 'painted', rustLevel: 0.8, scratchLevel: 1.2, repeat: 2 }),
+            chassisDark: createPBRMaterial({ baseHex: '#1a1c1e', type: 'metal', rustLevel: 0.5, scratchLevel: 0.8, repeat: 2 }),
+            accentOrange: createPBRMaterial({ baseHex: '#b53b00', type: 'painted', rustLevel: 0.6, scratchLevel: 1.5, repeat: 1 }),
+            tracks: createPBRMaterial({ baseHex: '#151515', type: 'track', rustLevel: 0.3, scratchLevel: 0.1, repeat: 4 }),
+            steel: createPBRMaterial({ baseHex: '#8899a6', type: 'metal', rustLevel: 0.2, scratchLevel: 2.0, circular: true, repeat: 1 }),
+            glowOrange: new THREE.MeshBasicMaterial({ color: 0xff6600 }),
+            glowCyan: new THREE.MeshBasicMaterial({ color: 0x00ffff }),
+            glass: new THREE.MeshPhysicalMaterial({
+                color: 0x111111, metalness: 0.9, roughness: 0.0, envMapIntensity: 3.0,
+                clearcoat: 1.0, clearcoatRoughness: 0.0, transparent: true, opacity: 0.7
+            })
+        };
+
+        const minerGroup = new THREE.Group();
+        const animatedParts = { wheels: [], drills: [], treads: [] };
+
+        function createTrackAssembly(xOffset) {
+            const trackGroup = new THREE.Group();
+            trackGroup.position.x = xOffset;
+
+            // Track main housing/fender
+            const housingGeo = new THREE.BoxGeometry(2.4, 1.2, 14);
+            const housing = new THREE.Mesh(housingGeo, materials.armor);
+            housing.position.y = 2.0;
+            housing.castShadow = true;
+            housing.receiveShadow = true;
+            trackGroup.add(housing);
+
+            // Track core (the inner machinery)
+            const coreGeo = new THREE.BoxGeometry(1.6, 2.5, 12);
+            const core = new THREE.Mesh(coreGeo, materials.chassisDark);
+            core.position.y = 1.3;
+            core.castShadow = true;
+            trackGroup.add(core);
+
+            // Wheels
+            const wheelRadius = 0.7;
+            const wheelGeo = new THREE.CylinderGeometry(wheelRadius, wheelRadius, 1.8, 16);
+            wheelGeo.rotateZ(Math.PI / 2);
+            
+            for (let i = -5; i <= 5; i += 2.5) {
+                const wheel = new THREE.Mesh(wheelGeo, materials.steel);
+                wheel.position.set(0, wheelRadius + 0.1, i);
+                wheel.castShadow = true;
+                wheel.receiveShadow = true;
+                
+                // Add inner detail
+                const hub = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.3, 0.3, 1.85, 8),
+                    materials.chassisDark
+                );
+                hub.rotateZ(Math.PI / 2);
+                wheel.add(hub);
+                
+                trackGroup.add(wheel);
+                animatedParts.wheels.push(wheel);
+            }
+
+            // Drive Sprockets (larger wheels at ends)
+            const sprocketGeo = new THREE.CylinderGeometry(1.0, 1.0, 1.7, 16);
+            sprocketGeo.rotateZ(Math.PI / 2);
+            [-6, 6].forEach(z => {
+                const sprocket = new THREE.Mesh(sprocketGeo, materials.accentOrange);
+                sprocket.position.set(0, 1.5, z);
+                sprocket.castShadow = true;
+                trackGroup.add(sprocket);
+                animatedParts.wheels.push(sprocket);
+            });
+
+            // The Tread Belt (Procedural ridges)
+            // Top and bottom belts
+            const treadGeo = new THREE.BoxGeometry(2.0, 0.1, 0.4);
+            const numTreads = 40;
+            const trackLength = 14;
+            
+            // Create an invisible parent for the treads to rotate them
+            const treadPathGroup = new THREE.Group();
+            
+            for(let i=0; i<numTreads; i++) {
+                const tread = new THREE.Mesh(treadGeo, materials.tracks);
+                // Position along an elongated oval path
+                const t = i / numTreads;
+                tread.userData.t = t; // Store original position for animation
+                trackGroup.add(tread);
+                animatedParts.treads.push({mesh: tread, t: t, trackLength: trackLength});
+            }
+
+            return trackGroup;
+        }
+
+        function createChassis() {
+            const chassis = new THREE.Group();
+
+            // Main central hull
+            const hullGeo = new THREE.BoxGeometry(6, 2.5, 12);
+            const hull = new THREE.Mesh(hullGeo, materials.armor);
+            hull.position.y = 3.5;
+            hull.castShadow = true;
+            hull.receiveShadow = true;
+            chassis.add(hull);
+
+            // Underbelly mechanics
+            const bellyGeo = new THREE.BoxGeometry(4, 1.5, 10);
+            const belly = new THREE.Mesh(bellyGeo, materials.chassisDark);
+            belly.position.y = 2.0;
+            chassis.add(belly);
+
+            // Refinery Module (Rear)
+            const refinery = new THREE.Group();
+            refinery.position.set(0, 5.5, -3);
+
+            // Main Smelting Tank
+            const tankGeo = new THREE.CylinderGeometry(2, 2, 4, 16);
+            tankGeo.rotateZ(Math.PI / 2);
+            const tank = new THREE.Mesh(tankGeo, materials.steel);
+            tank.castShadow = true;
+            tank.receiveShadow = true;
+            refinery.add(tank);
+
+            // Glowing Furnace Cores
+            const coreGeo = new THREE.CylinderGeometry(1.8, 1.8, 4.1, 16);
+            coreGeo.rotateZ(Math.PI / 2);
+            const core = new THREE.Mesh(coreGeo, materials.glowOrange);
+            refinery.add(core);
+            
+            // Heat sink ribs on tank
+            const ribGeo = new THREE.TorusGeometry(2.1, 0.1, 8, 32);
+            ribGeo.rotateY(Math.PI / 2);
+            for(let i = -1.5; i <= 1.5; i+=0.5) {
+                const rib = new THREE.Mesh(ribGeo, materials.chassisDark);
+                rib.position.x = i;
+                refinery.add(rib);
+            }
+
+            // Storage Silos
+            const siloGeo = new THREE.CylinderGeometry(1.2, 1.2, 3.5, 16);
+            [-1.5, 1.5].forEach(x => {
+                const silo = new THREE.Mesh(siloGeo, materials.armor);
+                silo.position.set(x, 2, -1.5);
+                silo.castShadow = true;
+                
+                // Silo caps
+                const cap = new THREE.Mesh(new THREE.SphereGeometry(1.2, 16, 8, 0, Math.PI*2, 0, Math.PI/2), materials.accentOrange);
+                cap.position.y = 1.75;
+                silo.add(cap);
+                
+                refinery.add(silo);
+            });
+
+            // Pipes connecting modules
+            const pipeGeo = new THREE.CylinderGeometry(0.3, 0.3, 4, 8);
+            pipeGeo.rotateX(Math.PI / 2);
+            const pipe1 = new THREE.Mesh(pipeGeo, materials.steel);
+            pipe1.position.set(-1, 0, 2);
+            refinery.add(pipe1);
+            const pipe2 = pipe1.clone();
+            pipe2.position.set(1, 0, 2);
+            refinery.add(pipe2);
+
+            chassis.add(refinery);
+
+            // Cockpit / Command Cabin (Front/Top)
+            const cabGeo = new THREE.BoxGeometry(3, 2, 3);
+            const cabin = new THREE.Mesh(cabGeo, materials.accentOrange);
+            cabin.position.set(0, 5.5, 4.5);
+            cabin.castShadow = true;
+            
+            // Glass windshield
+            const glassGeo = new THREE.PlaneGeometry(2.6, 1.4);
+            const glass = new THREE.Mesh(glassGeo, materials.glass);
+            glass.position.set(0, 0.1, 1.51);
+            cabin.add(glass);
+            
+            // Sensor array
+            const sensor = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1), materials.chassisDark);
+            sensor.position.set(1, 1.2, 0);
+            cabin.add(sensor);
+            const light = new THREE.Mesh(new THREE.SphereGeometry(0.15), materials.glowCyan);
+            light.position.y = 0.5;
+            sensor.add(light);
+
+            chassis.add(cabin);
+
+            return chassis;
+        }
+
+        function createMiningHead() {
+            const headGroup = new THREE.Group();
+            headGroup.position.set(0, 2.5, 8); // Out front
+
+            // Mechanical Support Arms
+            const armGeo = new THREE.BoxGeometry(0.8, 1, 6);
+            [-3.2, 3.2].forEach(x => {
+                const arm = new THREE.Mesh(armGeo, materials.armor);
+                arm.position.set(x, 0, -2);
+                arm.castShadow = true;
+                headGroup.add(arm);
+                
+                // Joint cylinders
+                const joint = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.2), materials.chassisDark);
+                joint.rotateZ(Math.PI/2);
+                joint.position.set(0, 0, 3);
+                arm.add(joint);
+            });
+
+            // The Rotating Drum Drill
+            const drumGeo = new THREE.CylinderGeometry(2, 2, 7, 32);
+            drumGeo.rotateZ(Math.PI / 2);
+            const drum = new THREE.Mesh(drumGeo, materials.steel);
+            drum.position.set(0, 0, 1);
+            drum.castShadow = true;
+            drum.receiveShadow = true;
+
+            // Procedural Cutting Teeth on the drum
+            const toothGeo = new THREE.ConeGeometry(0.3, 0.8, 4);
+            const numRows = 8;
+            const teethPerRow = 12;
+            
+            for(let r=0; r<numRows; r++) {
+                const xPos = -3 + (r * (6 / (numRows - 1)));
+                for(let t=0; t<teethPerRow; t++) {
+                    const angle = (t / teethPerRow) * Math.PI * 2 + (r * 0.2); // offset angle for spiral
+                    const tooth = new THREE.Mesh(toothGeo, materials.chassisDark);
+                    
+                    // Position on surface of cylinder
+                    const radius = 2.0;
+                    tooth.position.set(xPos, Math.sin(angle) * radius, Math.cos(angle) * radius);
+                    
+                    // Point outward
+                    tooth.rotation.x = angle + Math.PI / 2;
+                    
+                    drum.add(tooth);
+                }
+            }
+
+            headGroup.add(drum);
+            animatedParts.drills.push(drum);
+
+            // Shroud/Shield over the drill
+            const shroudGeo = new THREE.CylinderGeometry(2.3, 2.3, 7.2, 16, 1, true, Math.PI, Math.PI);
+            shroudGeo.rotateZ(Math.PI / 2);
+            const shroud = new THREE.Mesh(shroudGeo, materials.accentOrange);
+            shroud.position.set(0, 0, 1);
+            // Rotate back slightly to cover top
+            shroud.rotation.x = -Math.PI / 4; 
+            shroud.castShadow = true;
+            headGroup.add(shroud);
+
+            return headGroup;
+        }
+
+        // Assemble Miner
+        minerGroup.add(createTrackAssembly(3.5));
+        minerGroup.add(createTrackAssembly(-3.5));
+        minerGroup.add(createChassis());
+        minerGroup.add(createMiningHead());
+        
+        scene.add(minerGroup);
+
+        // Ground Plane (Procedural uneven terrain feel)
+        const groundGeo = new THREE.PlaneGeometry(200, 200, 64, 64);
+        
+        // Add some noise to ground
+        const pos = groundGeo.attributes.position;
+        for(let i=0; i<pos.count; i++) {
+            const z = pos.getZ(i);
+            const x = pos.getX(i);
+            const y = pos.getY(i);
+            // simple sine wave noise
+            const height = Math.sin(x * 0.2) * Math.cos(y * 0.2) * 0.5 + 
+                           Math.sin(x * 0.05) * Math.cos(y * 0.05) * 1.5;
+            pos.setZ(i, height);
+        }
+        groundGeo.computeVertexNormals();
+
+        const groundMat = new THREE.MeshStandardMaterial({ 
+            color: 0x2d1711, 
+            roughness: 0.9,
+            metalness: 0.1
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const particleCount = 1000;
+        const particlesGeo = new THREE.BufferGeometry();
+        const particlePositions = new Float32Array(particleCount * 3);
+        const particleVelocities = [];
+
+        for(let i=0; i<particleCount; i++) {
+            // Start hidden below ground
+            particlePositions[i*3] = 0;
+            particlePositions[i*3+1] = -10;
+            particlePositions[i*3+2] = 0;
+            
+            particleVelocities.push({
+                x: (Math.random() - 0.5) * 0.2,
+                y: Math.random() * 0.2 + 0.1,
+                z: (Math.random() - 0.5) * 0.2 + 0.1 // push backward
+            });
+        }
+
+        particlesGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+        
+        // Use a spark/dust material
+        const particleMat = new THREE.PointsMaterial({
+            color: 0xffaa55,
+            size: 0.2,
+            transparent: true,
+            opacity: 0.6,
+            blending: THREE.AdditiveBlending
+        });
+
+        const particleSystem = new THREE.Points(particlesGeo, particleMat);
+        scene.add(particleSystem);
+
+        // Hide loading text once ready
+        loading.style.opacity = '0';
+        setTimeout(() => loading.style.display = 'none', 500);
+
+        const clock = new THREE.Clock();
+        
+        let yieldValue = 0;
+        const yieldDisplay = document.getElementById('yield-display');
+        const tempDisplay = document.getElementById('temp-display');
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const delta = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            // Update Controls
+            controls.update();
+
+            // Animate Drills
+            animatedParts.drills.forEach(drill => {
+                drill.rotation.x -= 2.5 * delta; // Spin fast
+            });
+
+            // Animate Wheels
+            animatedParts.wheels.forEach(wheel => {
+                wheel.rotation.x += 1.0 * delta;
+            });
+
+            // Animate Treads procedurally around the track path
+            const trackLength = 14;
+            const trackHeight = 3.0; // Dist between top and bottom belts
+            const speed = 0.2; // Tread speed
+            
+            animatedParts.treads.forEach(treadData => {
+                treadData.t = (treadData.t + speed * delta) % 1.0;
+                let t = treadData.t;
+                const mesh = treadData.mesh;
+                
+                // Map 0-1 to a capsule shape
+                // 0.0 - 0.4: Top straight
+                // 0.4 - 0.5: Front curve
+                // 0.5 - 0.9: Bottom straight
+                // 0.9 - 1.0: Back curve
+                
+                let px, py, pz, rx;
+                const zExtent = 6;
+                const radius = 1.25;
+
+                if (t < 0.45) {
+                    // Top
+                    let norm = t / 0.45;
+                    pz = -zExtent + (norm * zExtent * 2);
+                    py = radius;
+                    rx = 0;
+                } else if (t < 0.5) {
+                    // Front curve
+                    let norm = (t - 0.45) / 0.05;
+                    let angle = norm * Math.PI;
+                    pz = zExtent + Math.sin(angle) * radius;
+                    py = Math.cos(angle) * radius;
+                    rx = angle;
+                } else if (t < 0.95) {
+                    // Bottom
+                    let norm = (t - 0.5) / 0.45;
+                    pz = zExtent - (norm * zExtent * 2);
+                    py = -radius + 0.5; // Flatten bottom slightly for ground contact
+                    rx = Math.PI;
+                } else {
+                    // Back curve
+                    let norm = (t - 0.95) / 0.05;
+                    let angle = Math.PI + norm * Math.PI;
+                    pz = -zExtent + Math.sin(angle) * radius;
+                    py = Math.cos(angle) * radius;
+                    rx = angle;
+                }
+
+                mesh.position.set(0, py + 1.2, pz);
+                mesh.rotation.x = rx;
+            });
+
+            // Vehicle subtle rumble
+            minerGroup.position.y = Math.sin(time * 20) * 0.02;
+
+            // Update Particles (Dust throwing from drill)
+            const positions = particleSystem.geometry.attributes.position.array;
+            for(let i=0; i<particleCount; i++) {
+                let y = positions[i*3+1];
+                
+                // If below ground, chance to spawn
+                if(y < 0) {
+                    if(Math.random() < 0.05) { // emission rate
+                        // Spawn at drill location
+                        positions[i*3] = (Math.random() - 0.5) * 6; // width of drill
+                        positions[i*3+1] = 0.5 + Math.random(); // slightly above ground
+                        positions[i*3+2] = 8 + Math.random() * 2; // front of vehicle
+                        
+                        // Reset velocity
+                        particleVelocities[i].x = (Math.random() - 0.5) * 0.1;
+                        particleVelocities[i].y = Math.random() * 0.15 + 0.05; // upwards
+                        particleVelocities[i].z = -(Math.random() * 0.2 + 0.05); // throw backwards
+                    }
+                } else {
+                    // Move particle
+                    positions[i*3] += particleVelocities[i].x;
+                    positions[i*3+1] += particleVelocities[i].y;
+                    positions[i*3+2] += particleVelocities[i].z;
+                    
+                    // Gravity
+                    particleVelocities[i].y -= 0.005;
+                    
+                    // Reset if hits ground behind drill
+                    if(positions[i*3+1] < 0) {
+                        positions[i*3+1] = -10; // hide
+                    }
+                }
+            }
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+
+            // Update UI Stats
+            yieldValue += delta * 15.4; // fake rate
+            yieldDisplay.innerText = yieldValue.toFixed(2);
+            // Fluctuate temp slightly
+            tempDisplay.innerText = Math.floor(850 + Math.sin(time * 5) * 15);
+
+            renderer.render(scene, camera);
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start Loop
+        animate();
+    </script>
+</body>
+</html>

@@ -13,6 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&family=Courier+Prime:wght@400;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
     <!-- Three.js Library -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/simplex-noise/2.4.0/simplex-noise.min.js"></script>
     <!-- OrbitControls -->
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
     <!-- GLTFLoader -->
@@ -26,6 +27,12 @@
     <script src="polyplant.js"></script>
     <script src="harvester.js"></script>
     <script src="dev.js"></script>
+    <script src="iron.js"></script>
+    <script src="ironminer.js"></script>
+    <script src="invasiveflora.js"></script>
+    <script src="cacti.js"></script>
+    <script src="goo.js"></script>
+    <script src="helo.js"></script>
     
     <style>
         body {
@@ -298,6 +305,9 @@
     </style>
 </head>
 <body class="w-screen h-screen relative select-none">
+
+    <!-- High-Tech Yellow Screen Border Overlay (1 Inch Thick Frame - Behind UI Overlays) -->
+    <div id="yellow-screen-border" class="fixed inset-0 pointer-events-none z-[1]" style="border: 1in solid #eab308; box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.6);"></div>
 
     <!-- CRT Boot Terminal Loader -->
     <div id="crt-loader" class="absolute inset-0 z-50 flex flex-col justify-end p-8 pb-16">
@@ -785,6 +795,14 @@
                             <span id="hud-sp-val" class="orbitron font-bold text-cyan-300 text-xs">0 SP</span>
                         </div>
                     </div>
+                    <div class="h-5 w-[1px] bg-emerald-500/20"></div>
+                    <div class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-cubes text-amber-400"></i>
+                        <div class="flex flex-col">
+                            <span class="text-[9px] text-amber-400/90 font-bold uppercase tracking-wider">IRON ORE</span>
+                            <span id="hud-iron-val" class="orbitron font-bold text-amber-300 text-xs">0 Ore</span>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -1093,7 +1111,7 @@
                                     <span class="text-[9px] text-yellow-400/70">Extremely tall and powerful.</span>
                                 </div>
                             </div>
-                            <span class="text-xs text-yellow-400 font-bold"><i class="fa-solid fa-coins mr-0.5"></i>1000¢</span>
+                            <span class="text-xs text-yellow-400 font-bold flex items-center gap-1.5"><span class="text-yellow-400"><i class="fa-solid fa-coins mr-0.5"></i>1000¢</span><span class="text-amber-400"><i class="fa-solid fa-cubes mr-0.5"></i>20 Ore</span></span>
                         </div>
                         
                         <!-- Option 13: Argon Harvester -->
@@ -1135,7 +1153,7 @@
                                     <span class="text-[9px] text-purple-400/70">Fires slow, massive void artillery shells with splash</span>
                                 </div>
                             </div>
-                            <span class="text-xs text-yellow-400 font-bold"><i class="fa-solid fa-coins mr-0.5"></i>320¢</span>
+                            <span class="text-xs text-yellow-400 font-bold flex items-center gap-1.5"><span class="text-yellow-400"><i class="fa-solid fa-coins mr-0.5"></i>320¢</span><span class="text-amber-400"><i class="fa-solid fa-cubes mr-0.5"></i>10 Ore</span></span>
                         </div>
 
                         <!-- Option 16: Chrono Emitter -->
@@ -1289,7 +1307,35 @@
                                     <span class="text-[9px] text-teal-400/70">Emergency depot storing stockpiled Food, Water & O2</span>
                                 </div>
                             </div>
-                            <span class="text-xs text-yellow-400 font-bold"><i class="fa-solid fa-coins mr-0.5"></i>130¢</span>
+                            <span class="text-xs text-yellow-400 font-bold flex items-center gap-1.5"><span class="text-yellow-400"><i class="fa-solid fa-coins mr-0.5"></i>130¢</span><span class="text-amber-400"><i class="fa-solid fa-cubes mr-0.5"></i>5 Ore</span></span>
+                        </div>
+
+                        <!-- Option 27: Iron Ore Extractor -->
+                        <div id="build-iron_extractor" class="build-card rounded-lg px-3 py-2 flex items-center justify-between border border-transparent hover:border-amber-500/40 hover:bg-amber-950/40 cursor-pointer transition-all active:scale-98">
+                            <div class="flex items-center gap-3">
+                                <div class="bg-amber-950/80 border border-amber-500/40 rounded-lg w-8 h-8 flex items-center justify-center text-amber-400">
+                                    <i class="fa-solid fa-cubes text-sm"></i>
+                                </div>
+                                <div class="flex flex-col">
+                                    <span class="orbitron font-bold text-white text-xs tracking-wide">IRON EXTRACTOR</span>
+                                    <span class="text-[9px] text-amber-400/70">Mines Iron Ore over time for advanced colony towers</span>
+                                </div>
+                            </div>
+                            <span class="text-xs text-yellow-400 font-bold"><i class="fa-solid fa-coins mr-0.5"></i>220¢</span>
+                        </div>
+
+                        <!-- Option 28: Helo Goo Harvester -->
+                        <div id="build-helo_harvester" class="build-card rounded-lg px-3 py-2 flex items-center justify-between border border-transparent hover:border-emerald-500/40 hover:bg-emerald-950/40 cursor-pointer transition-all active:scale-98">
+                            <div class="flex items-center gap-3">
+                                <div class="bg-emerald-950/80 border border-emerald-500/40 rounded-lg w-8 h-8 flex items-center justify-center text-emerald-400">
+                                    <i class="fa-solid fa-helicopter text-sm"></i>
+                                </div>
+                                <div class="flex flex-col">
+                                    <span class="orbitron font-bold text-white text-xs tracking-wide">HELO GOO HARVESTER</span>
+                                    <span class="text-[9px] text-emerald-400/70">Deploys stealth helicopter to extract Hydrocarbon Goo</span>
+                                </div>
+                            </div>
+                            <span class="text-xs text-yellow-400 font-bold"><i class="fa-solid fa-coins mr-0.5"></i>160¢</span>
                         </div>
                         </div>
                 </div>
@@ -1312,6 +1358,26 @@
 
     <!-- Notification Toast Element -->
     <div id="toast-container" class="absolute top-24 left-1/2 transform -translate-x-1/2 z-30 pointer-events-none flex flex-col gap-2 items-center">
+    </div>
+
+    <!-- Active Build Mode Banner HUD -->
+    <div id="build-mode-banner" class="fixed top-20 left-1/2 transform -translate-x-1/2 z-40 hidden transition-all duration-300 pointer-events-auto">
+        <div class="blur-panel px-5 py-2.5 rounded-full border border-emerald-500/60 bg-emerald-950/85 backdrop-blur-md shadow-2xl flex items-center gap-4 text-xs font-bold tracking-wider text-emerald-200">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                <span class="uppercase tracking-widest text-emerald-400 font-extrabold" id="build-banner-title">BUILD MODE ACTIVE</span>
+            </div>
+            <span class="text-white/40">|</span>
+            <span id="build-banner-info" class="text-white font-medium">Click ground to place</span>
+            <span class="text-white/40">|</span>
+            <button id="cancel-build-btn" class="px-3 py-1 bg-red-950/80 border border-red-500/50 hover:bg-red-900/80 text-red-300 hover:text-white rounded-full font-bold uppercase tracking-wider text-[11px] transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer">
+                <i class="fa-solid fa-xmark"></i> CANCEL [ESC]
+            </button>
+        </div>
+    </div>
+
+    <!-- Floating Real-Time Build Cursor Tooltip -->
+    <div id="build-cursor-tooltip" class="fixed pointer-events-none z-50 hidden px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider shadow-xl backdrop-blur-md border transition-all duration-75">
     </div>
 
     <!-- Game Canvas -->
@@ -1370,6 +1436,7 @@
         let gameState = {
             inMenu: true,
             gold: 1000,
+            ironOre: 0,
             health: 20,
             wave: 1,
             score: 0,
@@ -1762,6 +1829,128 @@
             return h;
         }
 
+        const SPACE_CRATERS = [
+            { x: -35, z: 25, r: 16, depth: 2.8 },
+            { x: 30, z: -20, r: 14, depth: 2.4 },
+            { x: -15, z: -40, r: 18, depth: 3.0 },
+            { x: 45, z: 35, r: 12, depth: 2.2 },
+            { x: -50, z: -10, r: 20, depth: 3.5 },
+            { x: 10, z: 45, r: 15, depth: 2.6 },
+            { x: -25, z: -55, r: 13, depth: 2.3 },
+            { x: 55, z: -45, r: 17, depth: 2.9 },
+            { x: 0, z: -25, r: 10, depth: 1.8 },
+            { x: 25, z: 20, r: 11, depth: 2.0 },
+            { x: -40, z: 40, r: 15, depth: 2.7 },
+            { x: 40, z: -50, r: 13, depth: 2.4 },
+            { x: -60, z: 30, r: 19, depth: 3.2 },
+            { x: 60, z: 15, r: 14, depth: 2.5 }
+        ];
+
+        function calculateSpaceCraterHeight(x, z) {
+            const distToBase = Math.sqrt(x * x + z * z);
+            if (distToBase < 12) return 0;
+
+            let h = Math.sin(x * 0.03) * Math.cos(z * 0.03) * 0.8;
+            for (let c of SPACE_CRATERS) {
+                const dx = x - c.x;
+                const dz = z - c.z;
+                const dist = Math.sqrt(dx * dx + dz * dz);
+                if (dist < c.r) {
+                    const norm = dist / c.r;
+                    if (norm < 0.75) {
+                        const t = norm / 0.75;
+                        h -= c.depth * (1.0 - t * t);
+                    } else {
+                        const t = (norm - 0.75) / 0.25;
+                        h += Math.sin(t * Math.PI) * (c.depth * 0.35);
+                    }
+                }
+            }
+            return h;
+        }
+
+        let spaceGroundTexture = null;
+        function generateSpaceColonyGroundTexture() {
+            if (spaceGroundTexture) return spaceGroundTexture;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+
+            // 1. Lunar Slate Base Layer
+            ctx.fillStyle = '#1c2228';
+            ctx.fillRect(0, 0, 1024, 1024);
+
+            // 2. Regolith Dust & Micro-Rock Speckles
+            ctx.fillStyle = 'rgba(200, 210, 220, 0.08)';
+            for (let i = 0; i < 25000; i++) {
+                const rx = Math.random() * 1024;
+                const ry = Math.random() * 1024;
+                const rw = Math.random() * 2 + 1;
+                ctx.fillRect(rx, ry, rw, rw);
+            }
+            ctx.fillStyle = 'rgba(10, 12, 16, 0.6)';
+            for (let i = 0; i < 30000; i++) {
+                const rx = Math.random() * 1024;
+                const ry = Math.random() * 1024;
+                const rw = Math.random() * 2.5 + 1;
+                ctx.fillRect(rx, ry, rw, rw);
+            }
+
+            // 3. Impact Crater Rings
+            const textureCraters = [
+                { x: 250, y: 300, r: 80 },
+                { x: 750, y: 200, r: 65 },
+                { x: 400, y: 800, r: 90 },
+                { x: 850, y: 750, r: 70 },
+                { x: 150, y: 700, r: 55 },
+                { x: 600, y: 450, r: 110 }
+            ];
+
+            textureCraters.forEach(crater => {
+                const rimGrad = ctx.createRadialGradient(crater.x, crater.y, crater.r * 0.7, crater.x, crater.y, crater.r * 1.3);
+                rimGrad.addColorStop(0, 'rgba(30, 36, 42, 0.8)');
+                rimGrad.addColorStop(0.7, 'rgba(180, 195, 210, 0.4)');
+                rimGrad.addColorStop(1, 'rgba(28, 34, 40, 0)');
+                ctx.fillStyle = rimGrad;
+                ctx.beginPath();
+                ctx.arc(crater.x, crater.y, crater.r * 1.3, 0, Math.PI * 2);
+                ctx.fill();
+
+                const bowlGrad = ctx.createRadialGradient(crater.x, crater.y, 0, crater.x, crater.y, crater.r);
+                bowlGrad.addColorStop(0, '#0c0f12');
+                bowlGrad.addColorStop(0.8, '#161b20');
+                bowlGrad.addColorStop(1, '#3a4450');
+                ctx.fillStyle = bowlGrad;
+                ctx.beginPath();
+                ctx.arc(crater.x, crater.y, crater.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 4. Ore Vein Fractures
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 2.0;
+            for (let v = 0; v < 12; v++) {
+                ctx.beginPath();
+                let vx = Math.random() * 1024;
+                let vy = Math.random() * 1024;
+                ctx.moveTo(vx, vy);
+                for (let s = 0; s < 6; s++) {
+                    vx += (Math.random() - 0.5) * 80;
+                    vy += (Math.random() - 0.5) * 80;
+                    ctx.lineTo(vx, vy);
+                }
+                ctx.stroke();
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(4, 4);
+            spaceGroundTexture = tex;
+            return spaceGroundTexture;
+        }
+
         window.getTerrainHeight = function(wx, wz) {
             if (typeof gameState !== 'undefined') {
                 if (gameState.currentBiome === 'mars') {
@@ -1770,6 +1959,8 @@
                     return calculateEuropaHeight(wx, wz);
                 } else if (gameState.currentBiome === 'venus') {
                     return calculateVenusHeight(wx, wz);
+                } else if (gameState.currentBiome === 'space_colonization') {
+                    return calculateSpaceCraterHeight(wx, wz);
                 }
             }
             return 0;
@@ -1883,6 +2074,24 @@
                 gridMainColor: 0xfbbf24,     // amber grid
                 gridSubColor: 0x3d2e05,
                 themeClass: "border-yellow-500/30 text-yellow-400 focus:border-yellow-400"
+            },
+            space_colonization: {
+                name: "Space Colonization (Open World)",
+                groundColor: 0x11131a,
+                fogColor: 0x05070d,
+                skyTop: 0x0f172a,
+                skyBottom: 0x020617,
+                skyCloud: 0x38bdf8,
+                ambientColor: 0x1e293b,
+                dirColor: 0xe2e8f0,
+                dirIntensity: 1.0,
+                baseCrystalColor: 0x38bdf8,
+                baseCrystalEmissive: 0x0284c7,
+                baseShardColor: 0x0ea5e9,
+                baseShardEmissive: 0x0369a1,
+                gridMainColor: 0x38bdf8,
+                gridSubColor: 0x0f172a,
+                themeClass: "border-sky-500/30 text-sky-400 focus:border-sky-400"
             }
         };
 
@@ -2439,16 +2648,18 @@
             skyboxController = initSkybox(scene);
         }
 
-        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 3000);
+        const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 1, 3000);
         camera.position.set(0, 4, 25);
 
         // Orbit Controls
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
         controls.dampingFactor = 0.05;
+        controls.panSpeed = 0.5; // Cut camera pan speed by half
+        controls.rotateSpeed = 0.5; // Cut camera rotation speed by half
         controls.maxPolarAngle = Math.PI / 2.1; // Don't look under floor
         controls.minDistance = 5;
-        controls.maxDistance = 120;
+        controls.maxDistance = 250;
         controls.target.set(0, 2, -15);
 
         /* Lights Setup */
@@ -2499,6 +2710,80 @@
         scene.add(baseLight);
 
         /* Terrain & Safety Floor Grid */
+        let rockyWorldGroundTexture = null;
+        function createRockyWorldTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#11131a';
+            ctx.fillRect(0, 0, 1024, 1024);
+
+            const imgData = ctx.getImageData(0, 0, 1024, 1024);
+            const data = imgData.data;
+
+            for (let x = 0; x < 1024; x++) {
+                for (let y = 0; y < 1024; y++) {
+                    const idx = (y * 1024 + x) * 4;
+                    const n1 = Math.sin(x * 0.04) * Math.cos(y * 0.04);
+                    const n2 = Math.sin(x * 0.11 + 1.2) * Math.cos(y * 0.11 + 2.3);
+                    const noise = (n1 * 0.5 + n2 * 0.35 + (Math.random() - 0.5) * 0.15 + 1) * 0.5;
+
+                    data[idx]     = Math.min(255, Math.floor(18 + noise * 40 + Math.random() * 8));
+                    data[idx + 1] = Math.min(255, Math.floor(22 + noise * 48 + Math.random() * 8));
+                    data[idx + 2] = Math.min(255, Math.floor(30 + noise * 62 + Math.random() * 12));
+                    data[idx + 3] = 255;
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+
+            // Impact craters & rocky ridges
+            ctx.lineWidth = 3;
+            for (let i = 0; i < 45; i++) {
+                const cx = Math.random() * 1024;
+                const cy = Math.random() * 1024;
+                const radius = 8 + Math.random() * 50;
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(8, 10, 16, 0.55)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(cx - 2, cy - 2, radius * 0.65, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(4, 5, 8, 0.65)';
+                ctx.fill();
+            }
+
+            // Glowing cyan crystal fissures
+            ctx.strokeStyle = 'rgba(14, 165, 233, 0.3)';
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i < 30; i++) {
+                ctx.beginPath();
+                let fx = Math.random() * 1024;
+                let fy = Math.random() * 1024;
+                ctx.moveTo(fx, fy);
+                for (let j = 0; j < 6; j++) {
+                    fx += (Math.random() - 0.5) * 60;
+                    fy += (Math.random() - 0.5) * 60;
+                    ctx.lineTo(fx, fy);
+                }
+                ctx.stroke();
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(32, 32);
+            if (renderer && renderer.capabilities && renderer.capabilities.getMaxAnisotropy) {
+                texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            }
+            return texture;
+        }
+
         const textureLoader = new THREE.TextureLoader();
         const marsGroundTexture = textureLoader.load('assets/textures/martian_soil_diffuse.png', (texture) => {
             texture.wrapS = THREE.RepeatWrapping;
@@ -2639,42 +2924,7 @@
 
         /* Procedural Jungle Object Synthesizers (High Detail & Realism) */
         function createLowPolyTree() {
-            const tree = new THREE.Group();
-
-            // Trunk (Smooth cylinder)
-            const trunkGeo = new THREE.CylinderGeometry(0.12, 0.22, 1.5, 12);
-            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3d2314, roughness: 0.92 });
-            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-            trunk.position.y = 0.75;
-            trunk.castShadow = true;
-            tree.add(trunk);
-
-            // Detailed side branches
-            const branchMat = new THREE.MeshStandardMaterial({ color: 0x3d2314, roughness: 0.9 });
-            const branch1 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.5, 8), branchMat);
-            branch1.position.set(0.12, 1.1, 0.08);
-            branch1.rotation.z = -0.55;
-            tree.add(branch1);
-
-            const branch2 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.45, 8), branchMat);
-            branch2.position.set(-0.12, 0.9, -0.06);
-            branch2.rotation.z = 0.6;
-            tree.add(branch2);
-
-            // Foliage layers (Stacked smooth dodecahedrons)
-            const leavesMat = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.85, flatShading: false });
-            const numLayers = 3;
-            for (let i = 0; i < numLayers; i++) {
-                const layerRadius = 0.82 - i * 0.18;
-                const leavesGeo = new THREE.DodecahedronGeometry(layerRadius * 0.75, 1);
-                const leaves = new THREE.Mesh(leavesGeo, leavesMat);
-                leaves.position.y = 1.25 + (i * 0.65);
-                leaves.castShadow = true;
-                tree.add(leaves);
-            }
-
-            tree.scale.set(1.2 + Math.random()*0.4, 1.2 + Math.random()*0.4, 1.2 + Math.random()*0.4);
-            return tree;
+            return createLowPolyRock();
         }
 
         // Evolved Geode Rock with Crystalline Outcroppings
@@ -4953,8 +5203,8 @@
                     }
                 }
 
-                // Generate 3 organic lake clusters
-                const numLakes = 3;
+                // Generate organic lake clusters (Disabled for now)
+                const numLakes = 0;
                 for (let i = 0; i < numLakes; i++) {
                     let cx = Math.floor(Math.random() * (GRID_SIZE - 8)) + 4;
                     let cz = Math.floor(Math.random() * (GRID_SIZE - 8)) + 4;
@@ -5013,11 +5263,12 @@
                         }
                         if (isSpawnZone) continue;
 
-                        // Obstacle density probability (9% general, 3% on Mars, 6% in Backrooms)
-                        let density = 0.09;
+                        // Obstacle density probability (Cut in half: 4.5% general, 2% Mars, 3% Backrooms, 4% Space Colonization)
+                        let density = 0.045;
                         if (typeof gameState !== 'undefined') {
-                            if (gameState.currentBiome === 'mars') density = 0.03;
-                            else if (gameState.currentBiome === 'backrooms') density = 0.06;
+                            if (gameState.currentBiome === 'mars') density = 0.02;
+                            else if (gameState.currentBiome === 'backrooms') density = 0.03;
+                            else if (gameState.currentBiome === 'space_colonization') density = 0.04;
                         }
                         if (Math.random() < density) {
                             grid[x][z] = CELL_TYPES.OBSTACLE;
@@ -5124,15 +5375,15 @@
                                 model = createBackroomsCreepingMold();
                             }
                         }
-                    } else { // jungle
-                        const r = Math.random();
-                        if (r < 0.6) {
-                            model = createLowPolyTree();
-                        } else if (r < 0.75) {
-                            model = createLowPolyRock();
+                    } else if (gameState.currentBiome === 'space_colonization') {
+                        // Boulders removed; only alien spires and bio corals
+                        if (Math.random() < 0.5) {
+                            model = createSpaceColAnomalyObstacle();
                         } else {
                             model = createBioPlant();
                         }
+                    } else { // jungle / default
+                        model = createBioPlant();
                     }
 
                     const terrainHeight = window.getTerrainHeight ? window.getTerrainHeight(wPos.x, wPos.z) : 0;
@@ -5462,26 +5713,31 @@
             if (ground && ground.material) {
                 ground.material.color.setHex(config.groundColor);
                 
-                if (biomeName === 'mars' || biomeName === 'europa' || biomeName === 'venus') {
+                if (biomeName === 'mars' || biomeName === 'europa' || biomeName === 'venus' || biomeName === 'space_colonization') {
                     // Recreate/update displaced ground geometry
                     if (ground.geometry !== groundGeo) {
                         const oldGeo = ground.geometry;
                         oldGeo.dispose();
                     }
-                    const dispGeo = new THREE.PlaneGeometry(360, 360, 90, 90);
+                    const dispGeo = new THREE.PlaneGeometry(360, 360, 95, 95);
                     const posAttr = dispGeo.attributes.position;
                     for (let i = 0; i < posAttr.count; i++) {
                         const vx = posAttr.getX(i);
                         const vy = posAttr.getY(i);
                         const height = biomeName === 'mars' 
                             ? calculateMarsHeight(vx, -vy) 
-                            : (biomeName === 'europa' ? calculateEuropaHeight(vx, -vy) : calculateVenusHeight(vx, -vy));
+                            : (biomeName === 'europa' ? calculateEuropaHeight(vx, -vy) : (biomeName === 'venus' ? calculateVenusHeight(vx, -vy) : calculateSpaceCraterHeight(vx, -vy)));
                         posAttr.setZ(i, height);
                     }
                     dispGeo.computeVertexNormals();
                     ground.geometry = dispGeo;
                     
-                    if (biomeName === 'mars' && typeof generateMarsTexture === 'function') {
+                    if (biomeName === 'space_colonization' && typeof generateSpaceColonyGroundTexture === 'function') {
+                        ground.material.map = generateSpaceColonyGroundTexture();
+                        ground.material.bumpMap = ground.material.map;
+                        ground.material.bumpScale = 0.55;
+                        ground.material.needsUpdate = true;
+                    } else if (biomeName === 'mars' && typeof generateMarsTexture === 'function') {
                         ground.material.map = generateMarsTexture();
                         ground.material.bumpMap = ground.material.map;
                         ground.material.bumpScale = 0.35;
@@ -5523,6 +5779,13 @@
             scene.background.setHex(config.fogColor);
             if (scene.fog) {
                 scene.fog.color.setHex(config.fogColor);
+                if (biomeName === 'space_colonization') {
+                    scene.fog.density = 0.005;
+                } else if (biomeName === 'backrooms') {
+                    scene.fog.density = 0.095;
+                } else {
+                    scene.fog.density = 0.02;
+                }
             }
 
             if (dirLight) {
@@ -5673,6 +5936,22 @@
                         backroomsFluorescentParticles.userData = { freqs: pFreqs };
                     }
                     scene.add(backroomsFluorescentParticles);
+                } else if (biomeName === 'space_colonization') {
+                    if (!rockyWorldGroundTexture) {
+                        rockyWorldGroundTexture = createRockyWorldTexture();
+                    }
+                    if (ground && ground.material) {
+                        ground.material.map = rockyWorldGroundTexture;
+                        ground.material.bumpMap = rockyWorldGroundTexture;
+                        ground.material.bumpScale = 0.08;
+                        ground.material.roughness = 0.75;
+                        ground.material.metalness = 0.35;
+                        ground.material.needsUpdate = true;
+                    }
+                    if (fillLight) {
+                        fillLight.color.setHex(0x38bdf8);
+                        fillLight.intensity = 0.45;
+                    }
                 } else {
                     if (fillLight) fillLight.intensity = 0.0;
                     if (dirLight) {
@@ -5734,6 +6013,9 @@
                 } else if (biomeName === 'backrooms') {
                     selectEl.className = "bg-black/90 font-bold border rounded px-2 py-1 text-xs focus:outline-none cursor-pointer duration-300 border-yellow-500/30 text-yellow-400 focus:border-yellow-400";
                     containerEl.className = "blur-panel rounded-xl px-4 py-2.5 flex items-center gap-3 shadow-2xl mr-auto ml-4 transition-all duration-300 border-yellow-500/20";
+                } else if (biomeName === 'space_colonization') {
+                    selectEl.className = "bg-black/90 font-bold border rounded px-2 py-1 text-xs focus:outline-none cursor-pointer duration-300 border-sky-500/30 text-sky-400 focus:border-sky-400";
+                    containerEl.className = "blur-panel rounded-xl px-4 py-2.5 flex items-center gap-3 shadow-2xl mr-auto ml-4 transition-all duration-300 border-sky-500/20";
                 } else {
                     selectEl.className = "bg-black/90 font-bold border rounded px-2 py-1 text-xs focus:outline-none cursor-pointer duration-300 border-emerald-500/30 text-emerald-400 focus:border-emerald-400";
                     containerEl.className = "blur-panel rounded-xl px-4 py-2.5 flex items-center gap-3 shadow-2xl mr-auto ml-4 transition-all duration-300 border-emerald-500/20";
@@ -5747,6 +6029,8 @@
 
             sequencer.enqueue("1/5 PURGING OLD VEGETATION AND LAKES", () => {
                 clearObstacles();
+                if (window.clearIronOreDeposits) window.clearIronOreDeposits(scene);
+                if (window.clearInvasiveInfestation) window.clearInvasiveInfestation();
                 return true;
             });
 
@@ -5774,13 +6058,19 @@
 
             sequencer.enqueue("5/5 ENERGIZING BIOME VEGETATION AND VEINS", () => {
                 if (window.spawnBiomeFlora) window.spawnBiomeFlora(scene, biomeName, GRID_SIZE, CELL_SIZE);
+                if (window.spawnCacti) window.spawnCacti(scene, grid, GRID_SIZE, CELL_SIZE, 8);
+                if (window.spawnHydrocarbonGoo) window.spawnHydrocarbonGoo(scene, grid, GRID_SIZE, CELL_SIZE);
                 if (window.initArgonBubbles) window.initArgonBubbles(scene, grid, GRID_SIZE, CELL_SIZE);
+                if (biomeName === 'space_colonization') {
+                    if (window.spawnIronOreDeposits) window.spawnIronOreDeposits(scene, grid, GRID_SIZE, CELL_SIZE);
+                    if (window.spawnInvasiveInfestation) window.spawnInvasiveInfestation(scene, grid, CELL_TYPES, 6);
+                }
                 return true;
             });
 
             sequencer.start(() => {
                 console.log(`[Biome Engine] Biome loaded smooth sequencing: ${biomeName}`);
-                showToast(`${config.name.toUpperCase()} INITIALIZED`, biomeName === 'volcanic' ? 'red' : biomeName === 'venus' ? 'lime' : biomeName === 'mars' ? 'orange' : biomeName === 'backrooms' ? 'yellow' : 'green');
+                showToast(`${config.name.toUpperCase()} INITIALIZED`, biomeName === 'volcanic' ? 'red' : biomeName === 'venus' ? 'lime' : biomeName === 'mars' ? 'orange' : biomeName === 'backrooms' ? 'yellow' : biomeName === 'space_colonization' ? 'cyan' : 'green');
                 if (onCompleteCallback) {
                     onCompleteCallback();
                 }
@@ -6158,6 +6448,8 @@
         spawnBaseCrystal();
         computeSDF(); // Prime the pathfinder
         if (window.spawnBiomeFlora) window.spawnBiomeFlora(scene, 'jungle', GRID_SIZE, CELL_SIZE);
+        if (window.spawnCacti) window.spawnCacti(scene, grid, GRID_SIZE, CELL_SIZE, 8);
+        if (window.spawnHydrocarbonGoo) window.spawnHydrocarbonGoo(scene, grid, GRID_SIZE, CELL_SIZE);
         if (window.spawnBiomeFauna) window.spawnBiomeFauna(scene, 'jungle', GRID_SIZE, CELL_SIZE);
         if (window.initArgonBubbles) window.initArgonBubbles(scene, grid, GRID_SIZE, CELL_SIZE);
 
@@ -6374,7 +6666,7 @@
                 upgraded: { cost: 400, sell: 450, range: 12.0, droneDamage: 22, droneSpeed: 7, droneRange: 10.0, droneFireRate: 1.1, color: 0x8b5cf6 }
             },
             supertower: {
-                base: { cost: 1000, upgradeCost: 1000, sell: 500, range: 15.0, damage: 200, fireRate: 5.0, color: 0xffffff },
+                base: { cost: 1000, oreCost: 20, upgradeCost: 1000, sell: 500, range: 15.0, damage: 200, fireRate: 5.0, color: 0xffffff },
                 upgraded: { cost: 1000, sell: 1000, range: 20.0, damage: 400, fireRate: 4.0, color: 0xffffff }
             },
             argon_harvester: {
@@ -6386,7 +6678,7 @@
                 upgraded: { damage: 38, range: 9.5, fireRate: 1.3, projectileSpeed: 12.0, color: 0x1e3a8a, bulletColor: 0xa3e635 }
             },
             plasma_obelisk: {
-                base: { cost: 320, damage: 85, range: 11.0, fireRate: 2.5, projectileSpeed: 10.0, upgradeCost: 200, color: 0x581c87, bulletColor: 0xa855f7 },
+                base: { cost: 320, oreCost: 10, damage: 85, range: 11.0, fireRate: 2.5, projectileSpeed: 10.0, upgradeCost: 200, color: 0x581c87, bulletColor: 0xa855f7 },
                 upgraded: { damage: 180, range: 14.0, fireRate: 2.1, projectileSpeed: 13.0, color: 0x3b0764, bulletColor: 0xd8b4fe }
             },
             chrono_emitter: {
@@ -6430,8 +6722,16 @@
                 upgraded: { damage: 0, range: 8.0, fireRate: 0, projectileSpeed: 0, color: 0x7e22ce, bulletColor: 0xe879f9 }
             },
             cryo_vault: {
-                base: { cost: 130, damage: 0, range: 0, fireRate: 0, projectileSpeed: 0, upgradeCost: 90, color: 0x0d9488, bulletColor: 0x2dd4bf },
+                base: { cost: 130, oreCost: 5, damage: 0, range: 0, fireRate: 0, projectileSpeed: 0, upgradeCost: 90, color: 0x0d9488, bulletColor: 0x2dd4bf },
                 upgraded: { damage: 0, range: 0, fireRate: 0, projectileSpeed: 0, color: 0x0f766e, bulletColor: 0x5eead4 }
+            },
+            iron_extractor: {
+                base: { cost: 220, oreCost: 0, damage: 0, range: 4.0, fireRate: 0, projectileSpeed: 0, upgradeCost: 150, color: 0xb45309, bulletColor: 0xf59e0b },
+                upgraded: { damage: 0, range: 6.0, fireRate: 0, projectileSpeed: 0, color: 0x78350f, bulletColor: 0xfbbf24 }
+            },
+            helo_harvester: {
+                base: { cost: 160, oreCost: 0, damage: 0, range: 45.0, fireRate: 0, projectileSpeed: 0, upgradeCost: 110, color: 0x10b981, bulletColor: 0x34d399 },
+                upgraded: { damage: 0, range: 60.0, fireRate: 0, projectileSpeed: 0, color: 0x059669, bulletColor: 0x6ee7b7 }
             }
         };
     </script>
@@ -10239,7 +10539,9 @@
                 for (let i = 0; i < this.maxParticlesCount; i++) {
                     this.instancedMesh.setColorAt(i, defaultColor);
                 }
-                scene.add(this.instancedMesh);
+                if (window.scene) {
+                    window.scene.add(this.instancedMesh);
+                }
 
                 this.inactiveParticles = [];
                 this.activeParticles = [];
@@ -10311,6 +10613,9 @@
             }
 
             update(dt) {
+                if (window.scene && this.instancedMesh && this.instancedMesh.parent !== window.scene) {
+                    window.scene.add(this.instancedMesh);
+                }
                 // 1. Update physics states of active particles
                 for (let i = this.activeParticles.length - 1; i >= 0; i--) {
                     const p = this.activeParticles[i];
@@ -10485,7 +10790,7 @@
         }
 
         /* ==========================================
-           MOUSE INTERACTION & RAYCASTING (ISOLATED)
+           MOUSE & POINTER INTERACTION & RAYCASTING
            ========================================== */
         const raycaster = new THREE.Raycaster();
         const mouse = new THREE.Vector2();
@@ -10493,142 +10798,238 @@
         let isMouseDown = false;
         let mdX = 0, mdY = 0;
 
-        // Mobile Touch Control State
-        let isTouching = false;
-        let touchStartTime = 0;
+        function updateCursorTooltip(visible, text, status) {
+            const tooltip = document.getElementById('build-cursor-tooltip');
+            if (!tooltip) return;
 
-        window.addEventListener('mousedown', (e) => {
-            console.log(`[Global Mousedown] target=${e.target.tagName}#${e.target.id || ''}, classList=[${e.target.className}]`);
-        });
+            if (!visible || !buildModeActive) {
+                tooltip.classList.add('hidden');
+                return;
+            }
 
-        // Isolate camera and selection triggers to only work when target is strictly the game canvas
-        canvas.addEventListener('mousedown', (e) => {
+            tooltip.classList.remove('hidden');
+            tooltip.innerText = text;
+
+            if (status === 'valid') {
+                tooltip.className = 'fixed pointer-events-none z-50 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider shadow-xl backdrop-blur-md border bg-emerald-950/90 border-emerald-500/80 text-emerald-300';
+            } else if (status === 'warning') {
+                tooltip.className = 'fixed pointer-events-none z-50 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider shadow-xl backdrop-blur-md border bg-amber-950/90 border-amber-500/80 text-amber-300';
+            } else {
+                tooltip.className = 'fixed pointer-events-none z-50 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider shadow-xl backdrop-blur-md border bg-red-950/90 border-red-500/80 text-red-300';
+            }
+        }
+
+        window.addEventListener('pointerdown', (e) => {
+            // Check if clicking inside interactive HUD panels to skip 3D drag
+            if (e.target !== canvas && e.target.closest('.blur-panel, button, input, select, .build-card, #construct-dropdown, #selection-panel')) {
+                isMouseDown = false;
+                wasDragging = false;
+                return;
+            }
             isMouseDown = true;
             wasDragging = false;
             mdX = e.clientX;
             mdY = e.clientY;
-            console.log(`[Canvas Mousedown] triggered on canvas`);
         });
 
-        window.addEventListener('mousemove', (e) => {
-            // Track globally so screen coordinates are valid
+        window.addEventListener('pointermove', (e) => {
             mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
             mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
 
+            // Position cursor tooltip
+            const tooltip = document.getElementById('build-cursor-tooltip');
+            if (tooltip && !tooltip.classList.contains('hidden')) {
+                tooltip.style.left = (e.clientX + 16) + 'px';
+                tooltip.style.top = (e.clientY + 16) + 'px';
+            }
+
             if (isMouseDown) {
-                if (Math.abs(e.clientX - mdX) > 5 || Math.abs(e.clientY - mdY) > 5) {
+                const dx = e.clientX - mdX;
+                const dy = e.clientY - mdY;
+                // Increased drag threshold squared (15px -> 225) to avoid accidental drag cancels
+                if (dx * dx + dy * dy > 225) {
                     wasDragging = true;
                 }
             }
 
-            // Only run the holographic preview logic if hovering strictly over the 3D canvas
-            if (e.target !== canvas) {
-                holographicPreview.visible = false;
+            if (!buildModeActive) {
+                if (holographicPreview) holographicPreview.visible = false;
+                updateCursorTooltip(false);
                 return;
             }
 
+            // Holographic build preview logic
             raycaster.setFromCamera(mouse, camera);
-            
-            // Check intersection with floor ground plane
             const intersects = raycaster.intersectObject(ground);
+
             if (intersects.length > 0) {
                 const intersectPoint = intersects[0].point;
                 const gridPos = worldToGrid(intersectPoint.x, intersectPoint.z);
 
-                // Handle changes in cell coordinate hovering
                 if (gridPos.x >= 0 && gridPos.x < GRID_SIZE && gridPos.z >= 0 && gridPos.z < GRID_SIZE) {
-                    if (hoverGridCoord.x !== gridPos.x || hoverGridCoord.z !== gridPos.z || window.lastBuildModeState !== buildModeActive || window.lastActiveBuildType !== activeBuildType) {
-                        hoverGridCoord = gridPos;
-                        window.lastBuildModeState = buildModeActive;
-                        window.lastActiveBuildType = activeBuildType;
+                    hoverGridCoord = gridPos;
+                    const wPos = gridToWorld(gridPos.x, gridPos.z);
+                    const previewY = window.getTerrainHeight ? window.getTerrainHeight(wPos.x, wPos.z) : 0;
+                    holographicPreview.position.set(wPos.x, previewY, wPos.z);
+                    holographicPreview.visible = true;
 
-                        const wPos = gridToWorld(gridPos.x, gridPos.z);
-                        const previewY = window.getTerrainHeight ? window.getTerrainHeight(wPos.x, wPos.z) : 0;
-                        holographicPreview.position.set(wPos.x, previewY, wPos.z);
+                    const spec = TOWER_SPECS[activeBuildType] ? TOWER_SPECS[activeBuildType].base : { cost: 50, oreCost: 0 };
+                    const cost = spec.cost;
+                    const reqOre = spec.oreCost || 0;
+                    let allowed = false;
+                    let statusReason = "valid";
+                    let statusText = reqOre > 0 ? `✓ PLACE (${cost}¢ | ${reqOre} Ore)` : `✓ PLACE (${cost}¢)`;
 
-                        if (buildModeActive) {
-                            holographicPreview.visible = true;
-                            
-                            let allowed = false;
-                            if (activeBuildType === 'argon_harvester') {
-                                allowed = grid[gridPos.x][gridPos.z] === CELL_TYPES.LAKE;
-                            } else {
-                                const cellEmpty = grid[gridPos.x][gridPos.z] === CELL_TYPES.EMPTY;
-                                let validPath = false;
-                                if (cellEmpty) {
-                                    validPath = validatePathways(gridPos.x, gridPos.z);
-                                }
-
-                                let nearLake = true;
-                                if (activeBuildType === 'water_pump') {
-                                    nearLake = false;
-                                    const checkDirs = [{dx: 1, dz: 0}, {dx: -1, dz: 0}, {dx: 0, dz: 1}, {dx: 0, dz: -1}];
-                                    for (let d of checkDirs) {
-                                        let nx = gridPos.x + d.dx;
-                                        let nz = gridPos.z + d.dz;
-                                        if (nx >= 0 && nx < GRID_SIZE && nz >= 0 && nz < GRID_SIZE) {
-                                            if (grid[nx][nz] === CELL_TYPES.LAKE) {
-                                                nearLake = true;
-                                                break;
-                                            }
+                    if (gameState.gold < cost) {
+                        allowed = false;
+                        statusReason = "warning";
+                        statusText = `✕ NEED ${cost}¢ (HAVE ${Math.floor(gameState.gold)}¢)`;
+                    } else if (reqOre > 0 && (gameState.ironOre || 0) < reqOre) {
+                        allowed = false;
+                        statusReason = "warning";
+                        statusText = `✕ NEED ${reqOre} ORE (HAVE ${Math.floor(gameState.ironOre || 0)} ORE)`;
+                    } else if (activeBuildType === 'iron_extractor' && towers.some(t => t.type === 'iron_extractor')) {
+                        allowed = false;
+                        statusReason = "warning";
+                        statusText = "✕ MAX 1 EXTRACTOR ALLOWED";
+                    } else if (activeBuildType === 'argon_harvester') {
+                        allowed = grid[gridPos.x][gridPos.z] === CELL_TYPES.LAKE;
+                        if (!allowed) {
+                            statusReason = "error";
+                            statusText = "✕ MUST BE ON WATER";
+                        }
+                    } else {
+                        const cellEmpty = grid[gridPos.x][gridPos.z] === CELL_TYPES.EMPTY;
+                        if (!cellEmpty) {
+                            allowed = false;
+                            statusReason = "error";
+                            statusText = "✕ CELL OCCUPIED";
+                        } else {
+                            const validPath = validatePathways(gridPos.x, gridPos.z);
+                            if (!validPath) {
+                                allowed = false;
+                                statusReason = "error";
+                                statusText = "✕ PATH BLOCKED";
+                            } else if (activeBuildType === 'water_pump') {
+                                let nearLake = false;
+                                const checkDirs = [{dx: 1, dz: 0}, {dx: -1, dz: 0}, {dx: 0, dz: 1}, {dx: 0, dz: -1}];
+                                for (let d of checkDirs) {
+                                    let nx = gridPos.x + d.dx;
+                                    let nz = gridPos.z + d.dz;
+                                    if (nx >= 0 && nx < GRID_SIZE && nz >= 0 && nz < GRID_SIZE) {
+                                        if (grid[nx][nz] === CELL_TYPES.LAKE) {
+                                            nearLake = true;
+                                            break;
                                         }
                                     }
                                 }
-                                allowed = cellEmpty && validPath && nearLake;
+                                allowed = nearLake;
+                                if (!nearLake) {
+                                    statusReason = "error";
+                                    statusText = "✕ MUST BE NEAR LAKE";
+                                }
+                            } else {
+                                allowed = true;
                             }
-                            setHologramColor(allowed);
-                        } else {
-                            holographicPreview.visible = false;
                         }
                     }
+
+                    setHologramColor(allowed);
+                    updateCursorTooltip(true, statusText, statusReason);
                 } else {
                     holographicPreview.visible = false;
                     hoverGridCoord = { x: -1, z: -1 };
+                    updateCursorTooltip(false);
                 }
             } else {
                 holographicPreview.visible = false;
                 hoverGridCoord = { x: -1, z: -1 };
+                updateCursorTooltip(false);
             }
         });
 
-        window.addEventListener('mouseup', (e) => {
+        window.addEventListener('pointerup', (e) => {
             const preWasMouseDown = isMouseDown;
             isMouseDown = false;
-            console.log(`[Global Mouseup] target=${e.target.tagName}#${e.target.id || ''}, wasDragging=${wasDragging}, preWasMouseDown=${preWasMouseDown}`);
-            if (wasDragging) return; 
+
+            if (wasDragging) return;
             if (!preWasMouseDown) return;
 
-            // CRITICAL FIX: Block action if user clicked a panel, card, or dashboard
-            if (e.target !== canvas) {
-                console.warn(`[Mouseup] ignored: target is not canvas (clicked ${e.target.tagName}#${e.target.id || ''})`);
+            // Ignore clicks if clicking directly on a button or menu card
+            if (e.target !== canvas && e.target.closest('button, input, select, .build-card, #construct-dropdown, #selection-panel')) {
                 return;
             }
 
-            // Perform Click Raycast Actions
             raycaster.setFromCamera(mouse, camera);
 
-            // Raycast against Polyplants and Lakes first!
+            // If Build Mode is active, attempt placement on ground first!
+            if (buildModeActive) {
+                const groundIntersects = raycaster.intersectObject(ground);
+                if (groundIntersects.length > 0) {
+                    const gridPos = worldToGrid(groundIntersects[0].point.x, groundIntersects[0].point.z);
+                    if (gridPos.x >= 0 && gridPos.x < GRID_SIZE && gridPos.z >= 0 && gridPos.z < GRID_SIZE) {
+                        attemptBuildTower(gridPos.x, gridPos.z);
+                        return;
+                    }
+                }
+            }
+
+            // Ambient Object Interaction when not building
             const interactiveTargets = [];
             if (window.polyplants) {
-                window.polyplants.forEach(p => {
-                    if (p.mesh) interactiveTargets.push(p.mesh);
-                });
+                window.polyplants.forEach(p => { if (p.mesh) interactiveTargets.push(p.mesh); });
             }
-            lakeMeshes.forEach(l => {
-                interactiveTargets.push(l);
+            lakeMeshes.forEach(l => { interactiveTargets.push(l); });
+
+            // Collect Iron Ore Deposit meshes
+            scene.traverse(obj => {
+                if (obj.userData && obj.userData.isIronOre) {
+                    interactiveTargets.push(obj);
+                }
             });
 
             const interactiveHits = raycaster.intersectObjects(interactiveTargets, true);
             if (interactiveHits.length > 0) {
                 let hitObj = interactiveHits[0].object;
                 let topObj = hitObj;
-                while (topObj && !topObj.userData.isPolyplant && !topObj.userData.isLake && !topObj.userData.isMeteor) {
+                while (topObj && !topObj.userData.isPolyplant && !topObj.userData.isLake && !topObj.userData.isMeteor && !topObj.userData.isIronOre && !topObj.userData.isHydrocarbonGoo) {
                     topObj = topObj.parent;
                 }
+                if (hitObj.userData.isLake || hitObj.userData.isMeteor || hitObj.userData.isIronOre || hitObj.userData.isHydrocarbonGoo) topObj = hitObj;
 
-                // Fallback check on hitObj itself
-                if (hitObj.userData.isLake || hitObj.userData.isMeteor) {
-                    topObj = hitObj;
+                if (topObj && topObj.userData && topObj.userData.isHydrocarbonGoo) {
+                    const goo = topObj.userData.gooInstance;
+                    let heloObj = null;
+                    if (window.towers) {
+                        const heloTower = window.towers.find(t => t.type === 'helo_harvester' && t.heloVehicle);
+                        if (heloTower) heloObj = heloTower.heloVehicle;
+                    }
+                    if (heloObj && typeof heloObj.setTargetGoo === 'function') {
+                        heloObj.setTargetGoo(goo);
+                        if (window.showToast) window.showToast("HELO HARVESTER DISPATCHED TO HYDROCARBON GOO!", "green");
+                        if (window.audio && typeof window.audio.playBuild === 'function') window.audio.playBuild();
+                    } else if (goo && typeof goo.harvest === 'function') {
+                        goo.harvest();
+                    }
+                    return;
+                }
+
+                if (topObj && topObj.userData && topObj.userData.isIronOre) {
+                    const deposit = topObj.userData.depositInstance;
+                    let extractorObj = null;
+                    if (window.towers) {
+                        const extTower = window.towers.find(t => t.type === 'iron_extractor' && t.extractorVehicle);
+                        if (extTower) extractorObj = extTower.extractorVehicle;
+                    }
+
+                    if (extractorObj && typeof extractorObj.setTargetDeposit === 'function') {
+                        extractorObj.setTargetDeposit(deposit);
+                        if (window.showToast) window.showToast("COLONY EXTRACTOR DISPATCHED TO ORE NODE!", "amber");
+                        if (window.audio && typeof window.audio.playBuild === 'function') window.audio.playBuild();
+                    } else if (deposit && typeof deposit.harvest === 'function') {
+                        deposit.harvest();
+                    }
+                    return;
                 }
 
                 if (topObj && topObj.userData.isMeteor) {
@@ -10641,64 +11042,57 @@
 
                     gameState.gold += 200;
                     gameState.sciencePoints = (gameState.sciencePoints || 0) + 50;
-                    window.updateSurvivalHUD();
+                    if (window.updateSurvivalHUD) window.updateSurvivalHUD();
                     updateStatsUI();
                     audio.playBuild();
                     particles.spawnExplosion(topObj.position, 0xf59e0b, 20);
-                    showToast("Harvested Starlight Mineral Meteor Node! (+200¢ Biolum, +50 SP Science)", "amber");
+                    showToast("Harvested Starlight Mineral Meteor Node! (+200¢ Biolum, +50 SP)", "amber");
                     return;
                 }
 
-                if (topObj) {
-                    if (topObj.userData.isPolyplant) {
-                        const plant = topObj.userData.polyplantInstance;
-                        if (plant && !plant.isHarvested) {
-                            plant.harvest();
-                            gameState.food = Math.min(100, gameState.food + 20);
-                            window.updateSurvivalHUD();
-                            audio.playLaserShoot(); // Sound feedback
-                            showToast("Eaten wild polyplant! (+20% Food)", "green");
-                            return;
-                        }
-                    } else if (topObj.userData.isLake) {
-                        if (buildModeActive && activeBuildType === 'argon_harvester') {
-                            const gridPos = worldToGrid(interactiveHits[0].point.x, interactiveHits[0].point.z);
-                            if (gridPos.x >= 0 && gridPos.x < GRID_SIZE && gridPos.z >= 0 && gridPos.z < GRID_SIZE) {
-                                attemptBuildTower(gridPos.x, gridPos.z);
-                                return;
-                            }
-                        } else {
-                            const now = Date.now();
-                            if (now - (window.lastDrinkTime || 0) > 1500) {
-                                window.lastDrinkTime = now;
-                                gameState.water = Math.min(100, gameState.water + 15);
-                                window.updateSurvivalHUD();
-                                audio.playBuild(); // Sound feedback
-                                showToast("Drank from lake! (+15% Water)", "sky");
-                                return;
-                            } else {
-                                showToast("Not thirsty yet...", "yellow");
-                                return;
-                            }
-                        }
+                if (topObj && topObj.userData.isPolyplant) {
+                    const plant = topObj.userData.polyplantInstance;
+                    let extractorObj = null;
+                    if (window.towers) {
+                        const extTower = window.towers.find(t => t.type === 'iron_extractor' && t.extractorVehicle);
+                        if (extTower) extractorObj = extTower.extractorVehicle;
+                    }
+
+                    if (extractorObj && typeof extractorObj.setTargetDeposit === 'function') {
+                        extractorObj.setTargetDeposit(plant);
+                        if (window.showToast) window.showToast("COLONY EXTRACTOR DISPATCHED TO TARGET!", "amber");
+                        if (window.audio && typeof window.audio.playBuild === 'function') window.audio.playBuild();
+                    } else if (plant && !plant.isHarvested) {
+                        plant.harvest();
+                        gameState.food = Math.min(100, gameState.food + 20);
+                        if (window.updateSurvivalHUD) window.updateSurvivalHUD();
+                        audio.playLaserShoot();
+                        showToast("Eaten wild polyplant! (+20% Food)", "green");
+                    }
+                    return;
+                } else if (topObj && topObj.userData.isLake) {
+                    const now = Date.now();
+                    if (now - (window.lastDrinkTime || 0) > 1500) {
+                        window.lastDrinkTime = now;
+                        gameState.water = Math.min(100, gameState.water + 15);
+                        if (window.updateSurvivalHUD) window.updateSurvivalHUD();
+                        audio.playBuild();
+                        showToast("Drank from lake! (+15% Water)", "sky");
+                        return;
                     }
                 }
             }
 
-            // 1. Raycast against existing placed Towers & the Base Crystal
+            // Raycast existing placed Towers & Base HQ
             const targetList = [...towers.map(t => t.mesh)];
-            if (baseGroup) {
-                targetList.push(baseGroup);
-            }
-            const hits = raycaster.intersectObjects(targetList, true);
+            if (baseGroup) targetList.push(baseGroup);
 
+            const hits = raycaster.intersectObjects(targetList, true);
             if (hits.length > 0) {
-                console.log(`[Raycast] hit existing tower or base`);
                 let topObj = hits[0].object;
                 while (topObj && !topObj.userData.isTower && !topObj.userData.isBase) {
                     topObj = topObj.parent;
                 }
-
                 if (topObj) {
                     if (topObj.userData.isTower && topObj.userData.towerInstance) {
                         selectTower(topObj.userData.towerInstance);
@@ -10710,29 +11104,14 @@
                 }
             }
 
-            // 2. Raycast against ground to place a tower or clear selection
+            // Raycast ground to deselect selection if empty ground clicked
             const groundIntersects = raycaster.intersectObject(ground);
-            console.log(`[Raycast] ground intersects count=${groundIntersects.length}`);
             if (groundIntersects.length > 0) {
-                const gridPos = worldToGrid(groundIntersects[0].point.x, groundIntersects[0].point.z);
-                console.log(`[Grid Click] gridPos=(${gridPos.x}, ${gridPos.z}), buildModeActive=${buildModeActive}`);
-
-                if (gridPos.x >= 0 && gridPos.x < GRID_SIZE && gridPos.z >= 0 && gridPos.z < GRID_SIZE) {
-                    if (buildModeActive) {
-                        console.log(`[Build] buildModeActive is true, calling attemptBuildTower`);
-                        attemptBuildTower(gridPos.x, gridPos.z);
-                    } else {
-                        // Clicked empty ground: deselect any currently active selection
-                        console.log(`[Build] buildModeActive is false, deselecting tower`);
-                        deselectTower();
-                    }
-                } else {
-                    console.warn(`[Grid Click] out of bounds: (${gridPos.x}, ${gridPos.z})`);
-                }
+                deselectTower();
             }
-        })
+        });
 
-        // Add Escape key handler for intuitive control canceling, and 'O' key handler for hotkey build
+        // Keydown handlers
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 if (buildModeActive) {
@@ -10741,65 +11120,20 @@
                 }
                 deselectTower();
             } else if (e.key.toLowerCase() === 'o') {
-                console.log(`[Hotkey] 'O' pressed. hoverGridCoord=(${hoverGridCoord.x}, ${hoverGridCoord.z})`);
                 if (hoverGridCoord.x >= 0 && hoverGridCoord.x < GRID_SIZE && hoverGridCoord.z >= 0 && hoverGridCoord.z < GRID_SIZE) {
                     attemptBuildTower(hoverGridCoord.x, hoverGridCoord.z);
-                } else {
-                    console.warn(`[Hotkey] 'O' pressed but hoverGridCoord is out of bounds or invalid`);
                 }
             }
         });
 
         /* ==========================================
-           MOBILE TOUCH CONTROLS
-           ========================================== */
-        canvas.addEventListener('touchstart', (e) => {
-            // Prevent default browser actions like scrolling on touch
-            e.preventDefault();
-
-            isMouseDown = true; // Mirror mouse state for wasDragging logic
-            isTouching = true;
-            wasDragging = false;
-            touchStartTime = Date.now();
-
-            const touch = e.touches[0];
-            mdX = touch.clientX;
-            mdY = touch.clientY;
-
-            // Update mouse vector for raycasting
-            mouse.x = (touch.clientX / window.innerWidth) * 2 - 1;
-            mouse.y = -(touch.clientY / window.innerHeight) * 2 + 1;
-        }, { passive: false });
-
-        canvas.addEventListener('touchmove', (e) => {
-            e.preventDefault();
-            if (isMouseDown) {
-                const touch = e.touches[0];
-                if (Math.abs(touch.clientX - mdX) > 10 || Math.abs(touch.clientY - mdY) > 10) {
-                    wasDragging = true;
-                }
-            }
-        }, { passive: false });
-
-        canvas.addEventListener('touchend', (e) => {
-            e.preventDefault();
-            const touchDuration = Date.now() - touchStartTime;
-
-            // A "tap" is a short touch that hasn't moved much.
-            if (!wasDragging && touchDuration < 250) {
-                handleTap(e); // Pass the event object
-            }
-
-            isMouseDown = false;
-            isTouching = false;
-        }, { passive: false });
-
-        /* ==========================================
            TOWER BUILDING, SELECTION & TRANSACTION WORKFLOW
            ========================================== */
         function attemptBuildTower(x, z) {
-            const cost = TOWER_SPECS[activeBuildType].base.cost;
-            console.log(`[Build] attemptBuildTower called for (${x}, ${z}). type=${activeBuildType}, cost=${cost}, gold=${gameState.gold}`);
+            const spec = TOWER_SPECS[activeBuildType] ? TOWER_SPECS[activeBuildType].base : { cost: 50, oreCost: 0 };
+            const cost = spec.cost;
+            const reqOre = spec.oreCost || 0;
+            console.log(`[Build] attemptBuildTower called for (${x}, ${z}). type=${activeBuildType}, cost=${cost}, reqOre=${reqOre}, gold=${gameState.gold}, ironOre=${gameState.ironOre}`);
 
             if (activeBuildType === 'argon_harvester') {
                 if (grid[x][z] !== CELL_TYPES.LAKE) {
@@ -10811,6 +11145,15 @@
                 if (grid[x][z] !== CELL_TYPES.EMPTY) {
                     console.error(`[Build] failed: cell occupied (type=${grid[x][z]})`);
                     showToast("Cell already occupied!", "red");
+                    audio.playDenied();
+                    return;
+                }
+            }
+
+            if (activeBuildType === 'iron_extractor') {
+                const hasExtractor = towers.some(t => t.type === 'iron_extractor');
+                if (hasExtractor) {
+                    showToast("MAX 1 IRON EXTRACTOR ALLOWED!", "yellow");
                     audio.playDenied();
                     return;
                 }
@@ -10843,6 +11186,13 @@
                 return;
             }
 
+            if (reqOre > 0 && (gameState.ironOre || 0) < reqOre) {
+                console.error(`[Build] failed: insufficient iron ore (have ${gameState.ironOre||0}, need ${reqOre})`);
+                showToast(`Insufficient Iron Ore! Requires ${reqOre} Iron Ore.`, "yellow");
+                audio.playDenied();
+                return;
+            }
+
             // Pathfinder Check
             const valid = validatePathways(x, z);
             console.log(`[Build] validatePathways result=${valid}`);
@@ -10855,17 +11205,23 @@
 
             // Place Tower
             gameState.gold -= cost;
+            if (reqOre > 0) {
+                gameState.ironOre -= reqOre;
+                if (typeof updateSurvivalHUD === 'function') updateSurvivalHUD();
+            }
             if (window.CampaignManager && window.CampaignManager.isActive) {
                 window.CampaignManager.onGoldSpent(cost);
             }
             grid[x][z] = CELL_TYPES.TOWER;
             
-            console.log(`[Build] instantiating SporeTower...`);
+            console.log(`[Build] instantiating tower...`);
             let newTower;
             if (activeBuildType === 'supertower') {
                 newTower = new SuperTower(x, z);
             } else if (activeBuildType === 'argon_harvester') {
                 newTower = new ArgonHarvester(x, z);
+            } else if (activeBuildType === 'helo_harvester' && window.HeloTower) {
+                newTower = new window.HeloTower(x, z);
             } else {
                 newTower = new SporeTower(x, z, activeBuildType);
             }
@@ -10903,7 +11259,17 @@
                 greenhouse: 'Greenhouse'
             };
             showToast(`${nameMap[activeBuildType] || 'Tower'} Constructed`, "green");
-            console.log(`[Build] SporeTower successfully placed and initialized.`);
+            console.log(`[Build] Tower successfully placed and initialized.`);
+
+            // PERSIST BUILD MODE: Check if remaining gold allows placing another
+            if (gameState.gold < cost) {
+                cancelBuildMode();
+                showToast("Build Mode Exited (Insufficient Credits)", "yellow");
+            } else {
+                // Refresh banner HUD text
+                const bannerInfo = document.getElementById('build-banner-info');
+                if (bannerInfo) bannerInfo.innerText = `Cost: ${cost}¢ | Click map to place`;
+            }
         }
 
         let selectedBaseActive = false;
@@ -11175,7 +11541,8 @@
                         europa: ['scarab', 'ant', 'wasp', 'ufo', 'golem', 'stealth', 'ram', 'carrier'],
                         volcanic: ['scarab', 'ant', 'wasp', 'ufo', 'golem', 'stealth', 'ram', 'carrier', 'scout'],
                         mars: ['scarab', 'ant', 'wasp', 'ufo', 'golem', 'stealth', 'ram', 'carrier', 'scout'],
-                        backrooms: ['scarab', 'ant', 'wasp', 'ufo', 'golem', 'stealth', 'ram', 'carrier']
+                        backrooms: ['scarab', 'ant', 'wasp', 'ufo', 'golem', 'stealth', 'ram', 'carrier'],
+                        space_colonization: ['scarab', 'ant', 'wasp', 'ufo', 'golem', 'stealth']
                     };
                     const enemyCosts = {
                         scarab: 1.0,
@@ -11191,7 +11558,7 @@
                     
                     const pool = biomePools[mission.biome] || biomePools.jungle;
                     const waveIndex = gameState.wave;
-                    let remainingBudget = 15 + waveIndex * 7;
+                    let remainingBudget = mission.biome === 'space_colonization' ? Math.min(4, 1 + Math.floor(waveIndex / 3)) : (15 + waveIndex * 7);
                     const spawns = {};
                     
                     while (remainingBudget >= 1.0) {
@@ -11199,7 +11566,7 @@
                         if (affordable.length === 0) break;
                         const type = affordable[Math.floor(Math.random() * affordable.length)];
                         spawns[type] = (spawns[type] || 0) + 1;
-                        remainingBudget -= enemyCosts[type];
+                        remainingBudget -= (mission.biome === 'space_colonization' ? 1.0 : enemyCosts[type]);
                     }
                     
                     waveSpawns = Object.keys(spawns).map(type => ({
@@ -11576,7 +11943,9 @@
             climate_regulator: document.getElementById('build-climate_regulator'),
             hydroponic_sphere: document.getElementById('build-hydroponic_sphere'),
             radiation_deflector: document.getElementById('build-radiation_deflector'),
-            cryo_vault: document.getElementById('build-cryo_vault')
+            cryo_vault: document.getElementById('build-cryo_vault'),
+            iron_extractor: document.getElementById('build-iron_extractor'),
+            helo_harvester: document.getElementById('build-helo_harvester')
         };
 
         const dropdown = document.getElementById('construct-dropdown');
@@ -11623,6 +11992,8 @@
         }
 
         function selectBuildType(type) {
+            if (!TOWER_SPECS[type]) return;
+
             // If clicking the currently active build type, cancel build mode
             if (buildModeActive && activeBuildType === type) {
                 cancelBuildMode();
@@ -11635,6 +12006,43 @@
             deselectTower();
             closeDropdown();
             console.log(`[Build Deck] Activated build mode for type: ${type}`);
+
+            // Update Active Build Mode Banner HUD
+            const banner = document.getElementById('build-mode-banner');
+            const bannerTitle = document.getElementById('build-banner-title');
+            const bannerInfo = document.getElementById('build-banner-info');
+            const nameMap = { 
+                spore: 'Gatling Turret', laser: 'Railgun Cannon', frost: 'Missile Battery', tesla: 'Tesla Pylon', 
+                artillery: 'Plasma Artillery', thermal: 'Thermal Melter', harvester: 'Scarab Harvester', 
+                water_pump: 'Water Pump', generator: 'Power Generator', stackfarm: 'Vertical Stackfarm', 
+                drone_factory: 'Drone Factory', supertower: 'Super Tower', argon_harvester: 'Argon Harvester',
+                bio_corroder: 'Bio-Corroder', plasma_obelisk: 'Void Obelisk', chrono_emitter: 'Chrono Emitter',
+                nano_refinery: 'Ore Refinery', atmos_generator: 'Atmos Generator', hab_module: 'Colony Hab',
+                sensor_array: 'Sensor Array', greenhouse: 'Greenhouse', o2_scrubber: 'O2 Scrubber',
+                climate_regulator: 'Climate Regulator', hydroponic_sphere: 'Hydroponic Sphere',
+                radiation_deflector: 'Radiation Deflector', cryo_vault: 'Cryo Vault', iron_extractor: 'Iron Extractor',
+                helo_harvester: 'Helo Goo Harvester'
+            };
+            const name = nameMap[type] || type.toUpperCase();
+            const spec = TOWER_SPECS[type].base;
+            const cost = spec.cost;
+            const reqOre = spec.oreCost || 0;
+
+            if (banner) {
+                banner.classList.remove('hidden');
+                if (bannerTitle) bannerTitle.innerText = `BUILDING: ${name.toUpperCase()}`;
+                if (bannerInfo) bannerInfo.innerText = reqOre > 0 ? `Cost: ${cost}¢ + ${reqOre} Iron Ore | Click map to place` : `Cost: ${cost}¢ | Click map to place`;
+            }
+
+            // Bind cancel button click
+            const cancelBtn = document.getElementById('cancel-build-btn');
+            if (cancelBtn) {
+                cancelBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    cancelBuildMode();
+                    showToast("Build Mode Canceled", "yellow");
+                };
+            }
 
             const towerColors = {
                 spore: { active: 'border-emerald-500 bg-emerald-950/60', hover: 'hover:border-emerald-500/40 hover:bg-emerald-950/40' },
@@ -11658,12 +12066,15 @@
                 climate_regulator: { active: 'border-orange-500 bg-orange-950/60', hover: 'hover:border-orange-500/40 hover:bg-orange-950/40' },
                 hydroponic_sphere: { active: 'border-emerald-500 bg-emerald-950/60', hover: 'hover:border-emerald-500/40 hover:bg-emerald-950/40' },
                 radiation_deflector: { active: 'border-purple-500 bg-purple-950/60', hover: 'hover:border-purple-500/40 hover:bg-purple-950/40' },
-                cryo_vault: { active: 'border-teal-500 bg-teal-950/60', hover: 'hover:border-teal-500/40 hover:bg-teal-950/40' }
+                cryo_vault: { active: 'border-teal-500 bg-teal-950/60', hover: 'hover:border-teal-500/40 hover:bg-teal-950/40' },
+                iron_extractor: { active: 'border-amber-500 bg-amber-950/60', hover: 'hover:border-amber-500/40 hover:bg-amber-950/40' },
+                helo_harvester: { active: 'border-emerald-500 bg-emerald-950/60', hover: 'hover:border-emerald-500/40 hover:bg-emerald-950/40' }
             };
 
             // Update UI Card classes
             Object.keys(buildCards).forEach(k => {
                 const card = buildCards[k];
+                if (!card) return;
                 const c = towerColors[k] || towerColors.spore;
                 let classStr = "";
                 if (k === type) {
@@ -11678,12 +12089,14 @@
             });
 
             // Update hologram range dynamically
-            const range = TOWER_SPECS[type].base.range;
-            holographicPreview.children[1].geometry.dispose();
-            holographicPreview.children[1].geometry = new THREE.CylinderGeometry(range, range, 0.1, 24);
-            holographicPreview.children[2].geometry.dispose();
-            holographicPreview.children[2].geometry = new THREE.RingGeometry(range - 0.05, range, 24);
-            holographicPreview.visible = true;
+            const range = TOWER_SPECS[type] ? TOWER_SPECS[type].base.range : 5.0;
+            if (holographicPreview && holographicPreview.children.length > 2) {
+                holographicPreview.children[1].geometry.dispose();
+                holographicPreview.children[1].geometry = new THREE.CylinderGeometry(range, range, 0.1, 24);
+                holographicPreview.children[2].geometry.dispose();
+                holographicPreview.children[2].geometry = new THREE.RingGeometry(range - 0.05, range, 24);
+                holographicPreview.visible = true;
+            }
 
             // Reset hologram color to default (green)
             setHologramColor(true);
@@ -11692,6 +12105,13 @@
         function cancelBuildMode() {
             buildModeActive = false;
             console.log(`[Build Deck] Cancelled build mode`);
+
+            const banner = document.getElementById('build-mode-banner');
+            if (banner) banner.classList.add('hidden');
+
+            const tooltip = document.getElementById('build-cursor-tooltip');
+            if (tooltip) tooltip.classList.add('hidden');
+
             const towerColors = {
                 spore: { hover: 'hover:border-emerald-500/40 hover:bg-emerald-950/40' },
                 laser: { hover: 'hover:border-red-500/40 hover:bg-red-950/40' },
@@ -11713,6 +12133,7 @@
             };
             Object.keys(buildCards).forEach(k => {
                 const card = buildCards[k];
+                if (!card) return;
                 const c = towerColors[k] || towerColors.spore;
                 let classStr = `build-card rounded-lg px-3 py-2 flex items-center justify-between border border-transparent ${c.hover} cursor-pointer transition-all active:scale-98`;
                 if (k === 'stackfarm') {
@@ -11720,7 +12141,7 @@
                 }
                 card.className = classStr;
             });
-            holographicPreview.visible = false;
+            if (holographicPreview) holographicPreview.visible = false;
         }
 
         // Bind clicks to each card inside the menu
@@ -11747,6 +12168,9 @@
             const radValEl = document.getElementById('hud-rad-val');
             const radBarEl = document.getElementById('hud-rad-bar');
             const cryoStockEl = document.getElementById('hud-cryo-stock');
+            const ironValEl = document.getElementById('hud-iron-val');
+
+            if (ironValEl) ironValEl.innerText = `${Math.round(gameState.ironOre || 0)} Ore`;
 
             if (foodValEl) foodValEl.innerText = `${Math.round(gameState.food)}%`;
             if (foodBarEl) foodBarEl.style.width = `${gameState.food}%`;
@@ -11926,29 +12350,8 @@
             },
 
             spawnMeteors(count) {
-                for (let i = 0; i < count; i++) {
-                    const rx = Math.floor(Math.random() * (GRID_SIZE - 4)) + 2;
-                    const rz = Math.floor(Math.random() * (GRID_SIZE - 4)) + 2;
-                    if (grid[rx][rz] === CELL_TYPES.EMPTY) {
-                        grid[rx][rz] = CELL_TYPES.METEOR;
-                        const worldPos = gridToWorld(rx, rz);
-                        
-                        // Create 3D Starlight Ore mesh
-                        const oreGeo = new THREE.DodecahedronGeometry(0.5, 1);
-                        const oreMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.8, roughness: 0.2 });
-                        const oreMesh = new THREE.Mesh(oreGeo, oreMat);
-                        oreMesh.position.set(worldPos.x, 0.4, worldPos.z);
-                        oreMesh.userData = { isMeteor: true, gridX: rx, gridZ: rz };
-                        scene.add(oreMesh);
-                        interactiveTargets.push(oreMesh);
-
-                        // Crash explosion FX
-                        setTimeout(() => {
-                            particles.spawnExplosion(oreMesh.position, 0xf97316, 25);
-                            audio.playBaseDamage();
-                        }, 400);
-                    }
-                }
+                console.log("[Meteor System] Meteor spawning culled for performance optimization.");
+                return;
             }
         };
 
@@ -13984,248 +14387,24 @@
         const clock = new THREE.Clock();
 
         function updateAmbientUfoFleet(dt) {
-            if (gameState.inMenu) return;
-
-            const count = 450; // 10x original swarm amount
-
-            // 1. Initialize instanced meshes if not yet created
-            if (!ufoBodyInstancedMesh) {
-                const bodyMat = new THREE.MeshStandardMaterial({
-                    color: 0x1e293b,
-                    roughness: 0.2,
-                    metalness: 0.85
+            // UFO fleet and UFO bombs culled for performance
+            if (ufoBodyInstancedMesh) {
+                if (scene) {
+                    scene.remove(ufoBodyInstancedMesh);
+                    if (ufoDomeInstancedMesh) scene.remove(ufoDomeInstancedMesh);
+                    if (ufoThrustInstancedMesh) scene.remove(ufoThrustInstancedMesh);
+                }
+                ufoBodyInstancedMesh = null;
+                ufoDomeInstancedMesh = null;
+                ufoThrustInstancedMesh = null;
+            }
+            if (ambientUfoBombs && ambientUfoBombs.length > 0) {
+                ambientUfoBombs.forEach(b => {
+                    if (b.mesh && scene) scene.remove(b.mesh);
                 });
-                ufoBodyInstancedMesh = new THREE.InstancedMesh(ENEMY_GEOMS.ufo.body, bodyMat, count);
-                ufoBodyInstancedMesh.castShadow = true;
-                ufoBodyInstancedMesh.receiveShadow = true;
-                scene.add(ufoBodyInstancedMesh);
-
-                const domeMat = new THREE.MeshStandardMaterial({
-                    color: 0x0ea5e9,
-                    transparent: true,
-                    opacity: 0.65,
-                    roughness: 0.05
-                });
-                ufoDomeInstancedMesh = new THREE.InstancedMesh(ENEMY_GEOMS.ufo.dome, domeMat, count);
-                scene.add(ufoDomeInstancedMesh);
-
-                const neonMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-                ufoThrustInstancedMesh = new THREE.InstancedMesh(ENEMY_GEOMS.ufo.thrust, neonMat, count);
-                scene.add(ufoThrustInstancedMesh);
-
-                // Initialize individual state lists
-                ambientUfoPositions = [];
-                ambientUfoVels = [];
-                ambientUfoScales = [];
-                ambientUfoRotations = [];
-                ambientUfoBombTimers = [];
-
-                // West-to-East cinematic swarm initial setup
-                for (let i = 0; i < count; i++) {
-                    // Start far West (negative X) offscreen/out-of-bounds
-                    const rx = -180.0 - Math.random() * 80.0;
-                    // Spread along Z axis (narrower spread so they are closer to the centerline)
-                    const rz = (Math.random() - 0.5) * 60.0;
-                    // Very low flight height to zoom extremely close past the base crystal (base crystal is at y=1.8)
-                    const ry = 2.8 + Math.random() * 3.2;
-                    ambientUfoPositions.push(new THREE.Vector3(rx, ry, rz));
-
-                    // Direct trajectory towards a point very close to the base crystal (0, ry, targetZ)
-                    const targetZ = (Math.random() - 0.5) * 12.0;
-                    const dx = 0.0 - rx;
-                    const dz = targetZ - rz;
-                    const dist = Math.sqrt(dx*dx + dz*dz);
-                    
-                    const speed = 40.0 + Math.random() * 12.0; // slower majestic flyover (10 seconds)
-                    const vx = (dx / dist) * speed;
-                    const vz = (dz / dist) * speed;
-
-                    ambientUfoVels.push(new THREE.Vector2(vx, vz));
-
-                    // Scale
-                    ambientUfoScales.push(0.65 + Math.random() * 0.7);
-
-                    // Spinning animation rotation speed
-                    ambientUfoRotations.push({
-                        y: Math.random() * Math.PI * 2,
-                        speed: 1.5 + Math.random() * 2.0
-                    });
-
-                    // Random initial bomb timer (only used post-cinematic by index 0)
-                    ambientUfoBombTimers.push(Math.random() * 6 + 3);
-                }
-
-                ufoIntroActive = true;
-                ufoIntroTimer = -5.0; // Wait 5 seconds till after start
+                ambientUfoBombs.length = 0;
             }
-
-            const dummy = new THREE.Object3D();
-
-            if (ufoIntroActive) {
-                ufoIntroTimer += dt;
-
-                // 5-second initial delay: Keep all UFOs hidden
-                if (ufoIntroTimer < 0) {
-                    for (let i = 0; i < count; i++) {
-                        dummy.position.set(9999, 9999, 9999);
-                        dummy.scale.set(0, 0, 0);
-                        dummy.updateMatrix();
-                        ufoBodyInstancedMesh.setMatrixAt(i, dummy.matrix);
-                        ufoDomeInstancedMesh.setMatrixAt(i, dummy.matrix);
-                        ufoThrustInstancedMesh.setMatrixAt(i, dummy.matrix);
-                    }
-                    ufoBodyInstancedMesh.instanceMatrix.needsUpdate = true;
-                    ufoDomeInstancedMesh.instanceMatrix.needsUpdate = true;
-                    ufoThrustInstancedMesh.instanceMatrix.needsUpdate = true;
-                    return;
-                }
-
-                // Active intro flyover: Move all 450 UFOs slowly Eastward
-                for (let i = 0; i < count; i++) {
-                    const pos = ambientUfoPositions[i];
-                    const vel = ambientUfoVels[i];
-                    const scale = ambientUfoScales[i];
-                    const rot = ambientUfoRotations[i];
-
-                    pos.x += vel.x * dt;
-                    pos.z += vel.y * dt;
-                    rot.y += rot.speed * dt;
-
-                    // Update matrix
-                    dummy.position.copy(pos);
-                    dummy.rotation.set(0, rot.y, 0);
-                    dummy.scale.set(scale * 1.5, scale * 0.8, scale * 1.5);
-                    dummy.updateMatrix();
-                    ufoBodyInstancedMesh.setMatrixAt(i, dummy.matrix);
-
-                    dummy.position.set(pos.x, pos.y + 0.08 * scale, pos.z);
-                    dummy.scale.set(scale * 1.25, scale * 1.25, scale * 1.25);
-                    dummy.updateMatrix();
-                    ufoDomeInstancedMesh.setMatrixAt(i, dummy.matrix);
-
-                    dummy.position.set(pos.x, pos.y - 0.06 * scale, pos.z);
-                    dummy.scale.set(scale, scale, scale);
-                    dummy.updateMatrix();
-                    ufoThrustInstancedMesh.setMatrixAt(i, dummy.matrix);
-                }
-
-                // Transition to single harasser mode after fly-by completes (10 seconds duration)
-                if (ufoIntroTimer >= 10.0) {
-                    ufoIntroActive = false;
-                    
-                    // Reposition instance 0 to hover slowly over map center
-                    ambientUfoPositions[0].set(0, 32, 0);
-                    ambientUfoVels[0].set((Math.random() - 0.5) * 15.0, (Math.random() - 0.5) * 15.0);
-                    ambientUfoBombTimers[0] = Math.random() * 5.0 + 3.0; // short initial timer
-                }
-            } else {
-                // Harassment phase: Only instance 0 updates and wanders
-                const pos = ambientUfoPositions[0];
-                const vel = ambientUfoVels[0];
-                const scale = ambientUfoScales[0];
-                const rot = ambientUfoRotations[0];
-
-                pos.x += vel.x * dt;
-                pos.z += vel.y * dt;
-                rot.y += rot.speed * dt;
-
-                // Wrap boundaries
-                if (pos.x < -140) pos.x = 140;
-                if (pos.x > 140) pos.x = -140;
-                if (pos.z < -140) pos.z = 140;
-                if (pos.z > 140) pos.z = -140;
-
-                // Mega-bomb dropping check
-                ambientUfoBombTimers[0] -= dt;
-                if (ambientUfoBombTimers[0] <= 0) {
-                    ambientUfoBombTimers[0] = Math.random() * 8.0 + 5.0; // drops every 5-13s
-
-                    // Spawn 3x larger mega bomb
-                    const bombGeo = new THREE.DodecahedronGeometry(0.35, 1);
-                    const bombMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-                    const bomb = new THREE.Mesh(bombGeo, bombMat);
-                    bomb.position.copy(pos);
-                    // Scale bomb 3x larger!
-                    bomb.scale.set(3.0, 3.0, 3.0);
-                    scene.add(bomb);
-
-                    // 3x higher intensity/range point light
-                    const bombLight = new THREE.PointLight(0xef4444, 3.6, 18.0);
-                    bomb.add(bombLight);
-
-                    ambientUfoBombs.push({
-                        mesh: bomb,
-                        light: bombLight,
-                        fallSpeed: 8.0 + Math.random() * 7.0,
-                        isMega: true
-                    });
-                }
-
-                // Set active matrix for instance 0 (slightly larger boss scale)
-                dummy.position.copy(pos);
-                dummy.rotation.set(0, rot.y, 0);
-                dummy.scale.set(scale * 1.5 * 1.3, scale * 0.8 * 1.3, scale * 1.5 * 1.3);
-                dummy.updateMatrix();
-                ufoBodyInstancedMesh.setMatrixAt(0, dummy.matrix);
-
-                dummy.position.set(pos.x, pos.y + 0.08 * scale * 1.3, pos.z);
-                dummy.scale.set(scale * 1.25 * 1.3, scale * 1.25 * 1.3, scale * 1.25 * 1.3);
-                dummy.updateMatrix();
-                ufoDomeInstancedMesh.setMatrixAt(0, dummy.matrix);
-
-                dummy.position.set(pos.x, pos.y - 0.06 * scale * 1.3, pos.z);
-                dummy.scale.set(scale * 1.3, scale * 1.3, scale * 1.3);
-                dummy.updateMatrix();
-                ufoThrustInstancedMesh.setMatrixAt(0, dummy.matrix);
-
-                // Set all other instances (1 to 449) to scale 0 to hide them completely
-                for (let i = 1; i < count; i++) {
-                    dummy.position.set(9999, 9999, 9999);
-                    dummy.scale.set(0, 0, 0);
-                    dummy.updateMatrix();
-                    ufoBodyInstancedMesh.setMatrixAt(i, dummy.matrix);
-                    ufoDomeInstancedMesh.setMatrixAt(i, dummy.matrix);
-                    ufoThrustInstancedMesh.setMatrixAt(i, dummy.matrix);
-                }
-            }
-
-            // Flag matrices as dirty to send to GPU
-            ufoBodyInstancedMesh.instanceMatrix.needsUpdate = true;
-            ufoDomeInstancedMesh.instanceMatrix.needsUpdate = true;
-            ufoThrustInstancedMesh.instanceMatrix.needsUpdate = true;
-
-            // 3. Update falling bombs
-            for (let i = ambientUfoBombs.length - 1; i >= 0; i--) {
-                const bomb = ambientUfoBombs[i];
-                bomb.mesh.position.y -= bomb.fallSpeed * dt;
-                bomb.mesh.rotation.x += dt * 1.8;
-                bomb.mesh.rotation.y += dt * 1.2;
-
-                const currentTargetY = window.getTerrainHeight ? window.getTerrainHeight(bomb.mesh.position.x, bomb.mesh.position.z) : 0;
-                if (bomb.mesh.position.y <= currentTargetY) {
-                    if (particles && typeof particles.spawnExplosion === 'function') {
-                        const explodePos = bomb.mesh.position.clone();
-                        explodePos.y = currentTargetY;
-                        // Mega bombs trigger massive 3x larger explosions (80 particles instead of 25)
-                        const pCount = bomb.isMega ? 80 : 25;
-                        particles.spawnExplosion(explodePos, 0xef4444, pCount);
-                        
-                        if (audio && typeof audio.playExplosion === 'function') {
-                            audio.playExplosion();
-                        }
-                    }
-
-                    scene.remove(bomb.mesh);
-                    bomb.mesh.geometry.dispose();
-                    bomb.mesh.material.dispose();
-                    if (bomb.light) {
-                        bomb.mesh.remove(bomb.light);
-                        bomb.light.dispose();
-                    }
-
-                    ambientUfoBombs.splice(i, 1);
-                }
-            }
+            return;
         }
 
         function animate() {
@@ -14254,6 +14433,7 @@
 
             // Update ambient UFO fleet and falling bombs
             updateAmbientUfoFleet(dt);
+            if (window.updateHydrocarbonGoo) window.updateHydrocarbonGoo(dt);
 
             // 1. Core Rotating animations for Base Temple Core (Organic levitating)
             if (baseCrystal) {
@@ -14387,10 +14567,16 @@
                 });
             }
 
+            if (window.updateIronOreDeposits) {
+                window.updateIronOreDeposits(dt);
+            }
+
             // 2. Wave Spawning controller loop
             if (gameState.isWaveActive && waveSpawnQueue.length > 0) {
                 spawnIntervalTimer += dt;
-                if (spawnIntervalTimer >= SPAWN_SPEED) {
+                const isSpaceColony = (window.CampaignManager && window.CampaignManager.isActive && window.CampaignManager.missions[window.CampaignManager.currentMissionIndex]?.biome === 'space_colonization');
+                const activeSpawnSpeed = isSpaceColony ? 5.0 : SPAWN_SPEED;
+                if (spawnIntervalTimer >= activeSpawnSpeed) {
                     spawnIntervalTimer = 0;
                     const nextSpawn = waveSpawnQueue.shift();
                     if (nextSpawn.type === 'ant') {
@@ -14503,6 +14689,10 @@
             // Update particle explosions
             particles.update(dt);
 
+            if (window.updateInvasiveInfestation) {
+                window.updateInvasiveInfestation(dt, scene, grid, GRID_SIZE, CELL_TYPES);
+            }
+
             // Update flora swaying & fauna ambient loops
             if (window.updateFlora) window.updateFlora(dt);
             if (window.updateFauna) window.updateFauna(dt, GRID_SIZE, CELL_SIZE);
@@ -14605,6 +14795,21 @@
                             gameState.cryoReserves = (gameState.cryoReserves || 0) + 1;
                             showToast("Cryo Storage Vault produced Emergency Supply Pack! (+1 Cryo)", "teal");
                         }
+                    } else if (t.type === 'iron_extractor') {
+                        t._mineTimer = (t._mineTimer || 0) + dt;
+                        const mineInterval = t.level === 2 ? 3.0 : 5.0;
+                        if (t._mineTimer >= mineInterval) {
+                            t._mineTimer = 0;
+                            const amount = t.level === 2 ? 2 : 1;
+                            gameState.ironOre = (gameState.ironOre || 0) + amount;
+                            if (typeof updateSurvivalHUD === 'function') updateSurvivalHUD();
+                            if (typeof particles !== 'undefined' && particles.spawnExplosion) {
+                                particles.spawnExplosion(t.position, 0xf97316, 8);
+                            }
+                            showToast(`Iron Extractor mined +${amount} Iron Ore!`, "amber");
+                        }
+                    } else if (t.type === 'helo_harvester' && typeof t.update === 'function') {
+                        t.update(dt);
                     }
                 });
 

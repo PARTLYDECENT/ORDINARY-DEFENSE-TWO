@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procedural Iron Ore Deposit</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/simplex-noise/2.4.0/simplex-noise.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #111;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+        #ui-container {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(20, 20, 20, 0.85);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+            border: 1px solid #333;
+            max-width: 300px;
+            pointer-events: none; /* Let clicks pass through if not on a control */
+        }
+        h1 {
+            margin-top: 0;
+            font-size: 1.2rem;
+            color: #e0e0e0;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid #444;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        .control-group {
+            margin-bottom: 15px;
+            pointer-events: auto; /* Re-enable clicks for controls */
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            accent-color: #a75038; /* Iron-like color for sliders */
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            background-color: #a75038;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+            pointer-events: auto;
+        }
+        button:hover {
+            background-color: #c96246;
+        }
+        #stats {
+            margin-top: 15px;
+            font-size: 0.8rem;
+            color: #888;
+        }
+        .info {
+            font-size: 0.85rem;
+            line-height: 1.4;
+            color: #ccc;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div id="ui-container">
+        <h1>Iron Ore Deposit</h1>
+        <p class="info">Procedurally generated rock formation simulating a rich iron ore vein using displaced geometry and noise-based materials.</p>
+        
+        <div class="control-group">
+            <label for="roughnessSlider">Deposit Roughness</label>
+            <input type="range" id="roughnessSlider" min="0" max="100" value="60">
+        </div>
+        <div class="control-group">
+            <label for="oreConcentrationSlider">Ore Concentration</label>
+            <input type="range" id="oreConcentrationSlider" min="0" max="100" value="70">
+        </div>
+        <div class="control-group">
+            <label for="scaleSlider">Formation Scale</label>
+            <input type="range" id="scaleSlider" min="50" max="150" value="100">
+        </div>
+        
+        <button id="generateBtn">Regenerate Deposit</button>
+        
+        <div id="stats">
+            Vertices: <span id="vertCount">0</span><br>
+            Triangles: <span id="triCount">0</span>
+        </div>
+    </div>
+
+    <script>
+        let scene, camera, renderer, controls;
+        let depositMesh, baseRockMesh;
+        const simplex = new SimplexNoise();
+        
+        // Parameters for generation
+        let params = {
+            roughness: 0.6,
+            concentration: 0.7,
+            scale: 1.0,
+            seed: Math.random() * 1000
+        };
+
+        // UI Elements
+        const roughnessSlider = document.getElementById('roughnessSlider');
+        const oreConcentrationSlider = document.getElementById('oreConcentrationSlider');
+        const scaleSlider = document.getElementById('scaleSlider');
+        const generateBtn = document.getElementById('generateBtn');
+        const vertCountEl = document.getElementById('vertCount');
+        const triCountEl = document.getElementById('triCount');
+
+        function init() {
+            // Setup scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a0c); // Very dark, deep space/cave vibe
+            scene.fog = new THREE.FogExp2(0x0a0a0c, 0.02);
+
+            // Setup camera
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 15, 30);
+
+            // Setup renderer
+            const container = document.getElementById('canvas-container');
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Limit pixel ratio for performance on high-DPI screens
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.0;
+            container.appendChild(renderer.domElement);
+
+            // Setup controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.autoRotate = true;
+            controls.autoRotateSpeed = 0.5;
+            controls.maxDistance = 60;
+            controls.minDistance = 10;
+
+            setupLighting();
+
+            // Initial generation
+            generateDeposit();
+
+            // Event Listeners
+            window.addEventListener('resize', onWindowResize, false);
+            
+            roughnessSlider.addEventListener('input', (e) => {
+                params.roughness = e.target.value / 100;
+                updateGeometry();
+            });
+            
+            oreConcentrationSlider.addEventListener('input', (e) => {
+                params.concentration = e.target.value / 100;
+                updateMaterial();
+            });
+            
+            scaleSlider.addEventListener('input', (e) => {
+                params.scale = e.target.value / 100;
+                updateGeometry();
+            });
+            
+            generateBtn.addEventListener('click', () => {
+                params.seed = Math.random() * 1000;
+                generateDeposit();
+            });
+
+            // Start animation loop
+            animate();
+        }
+
+        function setupLighting() {
+            // Ambient light for base visibility
+            const ambientLight = new THREE.AmbientLight(0x202025, 0.6);
+            scene.add(ambientLight);
+
+            // Main directional light (sun/strong mining light)
+            const dirLight = new THREE.DirectionalLight(0xfff0dd, 2.5);
+            dirLight.position.set(10, 20, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 50;
+            dirLight.shadow.camera.left = -15;
+            dirLight.shadow.camera.right = 15;
+            dirLight.shadow.camera.top = 15;
+            dirLight.shadow.camera.bottom = -15;
+            scene.add(dirLight);
+
+            // Rim lighting to highlight edges
+            const rimLight = new THREE.SpotLight(0xa75038, 5); // Iron-tinted rim light
+            rimLight.position.set(-15, -5, -15);
+            rimLight.lookAt(0, 0, 0);
+            rimLight.penumbra = 0.8;
+            rimLight.decay = 2;
+            scene.add(rimLight);
+
+            // Soft blueish fill light from below to simulate ambient bounce in a cave
+            const fillLight = new THREE.PointLight(0x334455, 1.5, 50);
+            fillLight.position.set(5, -10, 5);
+            scene.add(fillLight);
+        }
+
+        function createRockGeometry() {
+            // Start with an Icosahedron for a more "rocky" base than a sphere
+            const baseGeometry = new THREE.IcosahedronGeometry(8 * params.scale, 64); // High segment count for detail
+            
+            // We need to modify vertex positions based on noise
+            const positionAttribute = baseGeometry.attributes.position;
+            const vertex = new THREE.Vector3();
+            
+            // Create a custom attribute to store 'ore density' for the shader later
+            const oreDensityAttribute = new Float32Array(positionAttribute.count);
+
+            for (let i = 0; i < positionAttribute.count; i++) {
+                vertex.fromBufferAttribute(positionAttribute, i);
+                
+                // Base large shape noise
+                let n1 = simplex.noise3D(
+                    vertex.x * 0.1 + params.seed, 
+                    vertex.y * 0.1 + params.seed, 
+                    vertex.z * 0.1
+                );
+                
+                // Mid-level detail
+                let n2 = simplex.noise3D(
+                    vertex.x * 0.4 + params.seed, 
+                    vertex.y * 0.4 + params.seed, 
+                    vertex.z * 0.4
+                ) * 0.5;
+                
+                // High-frequency detail (roughness)
+                let n3 = simplex.noise3D(
+                    vertex.x * 1.5 + params.seed, 
+                    vertex.y * 1.5 + params.seed, 
+                    vertex.z * 1.5
+                ) * 0.25 * params.roughness;
+                
+                // Very high frequency for sharp crags
+                let n4 = Math.abs(simplex.noise3D(
+                    vertex.x * 3.0 + params.seed, 
+                    vertex.y * 3.0 + params.seed, 
+                    vertex.z * 3.0
+                )) * 0.1 * params.roughness;
+
+                // Combine noises
+                const totalNoise = n1 + n2 + n3 - n4;
+                
+                // Displace vertex along its normal (which is roughly its normalized position for a sphere-ish shape)
+                vertex.normalize();
+                
+                // Base radius + noise displacement
+                const radius = (8 * params.scale) + (totalNoise * 4 * params.scale * params.roughness);
+                vertex.multiplyScalar(radius);
+                
+                positionAttribute.setXYZ(i, vertex.x, vertex.y, vertex.z);
+
+                // Calculate a separate noise for ore distribution
+                // Ore often forms in veins or clusters
+                let oreNoise = simplex.noise3D(
+                    vertex.x * 0.2 + (params.seed * 2), 
+                    vertex.y * 0.2, 
+                    vertex.z * 0.2
+                );
+                
+                // Add some fractal detail to the ore veins
+                let oreDetail = simplex.noise3D(
+                    vertex.x * 0.8 + (params.seed * 2), 
+                    vertex.y * 0.8, 
+                    vertex.z * 0.8
+                ) * 0.5;
+                
+                // Normalize and map to 0-1
+                let finalOreDensity = (oreNoise + oreDetail + 1) / 2;
+                oreDensityAttribute[i] = finalOreDensity;
+            }
+
+            // Important: Recompute normals after displacement for correct lighting
+            baseGeometry.computeVertexNormals();
+            baseGeometry.setAttribute('oreDensity', new THREE.BufferAttribute(oreDensityAttribute, 1));
+
+            // Update stats UI
+            vertCountEl.innerText = positionAttribute.count.toLocaleString();
+            triCountEl.innerText = (baseGeometry.index ? baseGeometry.index.count / 3 : positionAttribute.count / 3).toLocaleString();
+
+            return baseGeometry;
+        }
+
+        function createOreMaterial() {
+            // Using MeshStandardMaterial as a base and injecting custom shader code
+            // to blend between host rock and iron ore based on the 'oreDensity' attribute
+            const material = new THREE.MeshStandardMaterial({
+                roughness: 0.8,
+                metalness: 0.3,
+                color: 0xffffff // Base color overridden by shader
+            });
+
+            material.onBeforeCompile = (shader) => {
+                // Pass our uniform (concentration)
+                shader.uniforms.uConcentration = { value: params.concentration };
+                shader.uniforms.uTime = { value: 0 };
+
+                // Add attribute and varyings to vertex shader
+                shader.vertexShader = `
+                    attribute float oreDensity;
+                    varying float vOreDensity;
+                    varying vec3 vWorldPos;
+                    ${shader.vertexShader}
+                `;
+                
+                // Pass data from vertex to fragment
+                shader.vertexShader = shader.vertexShader.replace(
+                    '#include <begin_vertex>',
+                    `
+                    #include <begin_vertex>
+                    vOreDensity = oreDensity;
+                    vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
+                    `
+                );
+
+                // Setup fragment shader uniforms and varyings
+                shader.fragmentShader = `
+                    uniform float uConcentration;
+                    uniform float uTime;
+                    varying float vOreDensity;
+                    varying vec3 vWorldPos;
+                    
+                    // Simple noise function for fragment shader micro-detail
+                    float hash(vec3 p) {
+                        p = fract(p * 0.3183099 + .1);
+                        p *= 17.0;
+                        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+                    }
+                    
+                    ${shader.fragmentShader}
+                `;
+
+                // Modify color, metalness, and roughness based on ore density
+                shader.fragmentShader = shader.fragmentShader.replace(
+                    '#include <color_fragment>',
+                    `
+                    #include <color_fragment>
+                    
+                    // Host rock colors (dark, greyish-brown)
+                    vec3 rockColor1 = vec3(0.15, 0.15, 0.16);
+                    vec3 rockColor2 = vec3(0.25, 0.22, 0.20);
+                    
+                    // Iron ore colors (rusty red/brown to dark metallic)
+                    // Raw hematite/magnetite colors
+                    vec3 oreColor1 = vec3(0.45, 0.15, 0.05); // Rusty red
+                    vec3 oreColor2 = vec3(0.1, 0.1, 0.12);   // Dark metallic
+                    vec3 oreColor3 = vec3(0.6, 0.3, 0.1);    // Bright rust/orange highlight
+                    
+                    // Micro-noise for texture variation
+                    float microNoise = hash(vWorldPos * 10.0);
+                    float macroNoise = hash(floor(vWorldPos * 2.0));
+                    
+                    // Determine if this fragment is ore based on threshold (concentration)
+                    // We use smoothstep to create a transition zone
+                    float threshold = 1.0 - uConcentration;
+                    
+                    // Add some noise to the edge of the veins for a natural look
+                    float edgeNoise = hash(vWorldPos * 5.0) * 0.1 - 0.05;
+                    float blendedDensity = vOreDensity + edgeNoise;
+                    
+                    float isOre = smoothstep(threshold - 0.1, threshold + 0.1, blendedDensity);
+                    
+                    // Base rock color mix
+                    vec3 finalRockColor = mix(rockColor1, rockColor2, macroNoise);
+                    // Add slight speckle to rock
+                    finalRockColor += microNoise * 0.05;
+                    
+                    // Ore color mix
+                    // Deeper veins are darker metallic, edges are rustier
+                    float depthInVein = smoothstep(threshold, 1.0, blendedDensity);
+                    vec3 finalOreColor = mix(oreColor1, oreColor2, depthInVein);
+                    
+                    // Add bright rust flecks
+                    if (hash(vWorldPos * 20.0) > 0.95 && isOre > 0.5) {
+                        finalOreColor = mix(finalOreColor, oreColor3, 0.8);
+                    }
+                    
+                    // Final color blend
+                    diffuseColor.rgb = mix(finalRockColor, finalOreColor, isOre);
+                    `
+                );
+
+                // Modify roughness and metalness fragment logic
+                shader.fragmentShader = shader.fragmentShader.replace(
+                    '#include <roughnessmap_fragment>',
+                    `
+                    #include <roughnessmap_fragment>
+                    // Ore is more metallic but rough, rock is less metallic and very rough
+                    float finalRoughness = mix(0.9, 0.6 + microNoise*0.3, isOre);
+                    roughnessFactor = finalRoughness;
+                    `
+                );
+                
+                shader.fragmentShader = shader.fragmentShader.replace(
+                    '#include <metalnessmap_fragment>',
+                    `
+                    #include <metalnessmap_fragment>
+                    // Ore (especially deep veins) is metallic
+                    float finalMetalness = mix(0.05, 0.8 * depthInVein, isOre);
+                    metalnessFactor = finalMetalness;
+                    `
+                );
+
+                material.userData.shader = shader;
+            };
+
+            return material;
+        }
+
+        function generateDeposit() {
+            if (depositMesh) {
+                // Ensure proper cleanup of the existing mesh to prevent stacking and memory leaks
+                if (depositMesh.geometry) depositMesh.geometry.dispose();
+                if (depositMesh.material) {
+                    if (Array.isArray(depositMesh.material)) {
+                        depositMesh.material.forEach(m => m.dispose());
+                    } else {
+                        depositMesh.material.dispose();
+                    }
+                }
+                scene.remove(depositMesh);
+            }
+
+            const geometry = createRockGeometry();
+            const material = createOreMaterial();
+            
+            depositMesh = new THREE.Mesh(geometry, material);
+            depositMesh.castShadow = true;
+            depositMesh.receiveShadow = true;
+            
+            // Small initial rotation for better first look
+            depositMesh.rotation.y = Math.PI / 4;
+            depositMesh.rotation.x = Math.PI / 8;
+
+            scene.add(depositMesh);
+            
+            // Note: Debris field creation has been removed as per earlier request
+            // createDebrisField(); 
+        }
+
+        // Helper to update just geometry without full regeneration
+        function updateGeometry() {
+            if (!depositMesh) return;
+            const newGeometry = createRockGeometry();
+            depositMesh.geometry.dispose();
+            depositMesh.geometry = newGeometry;
+        }
+
+        // Helper to update shader uniforms
+        function updateMaterial() {
+            if (!depositMesh || !depositMesh.material.userData.shader) return;
+            depositMesh.material.userData.shader.uniforms.uConcentration.value = params.concentration;
+        }
+
+        let debrisGroup;
+        function createDebrisField() {
+            if (debrisGroup) {
+                scene.remove(debrisGroup);
+                // Simple cleanup for demo purposes; robust apps should traverse and dispose
+                debrisGroup.children.forEach(c => {
+                    c.geometry.dispose();
+                    if(c.material.dispose) c.material.dispose();
+                });
+            }
+            
+            debrisGroup = new THREE.Group();
+            
+            // Simple generic rock material for debris
+            const debrisMat = new THREE.MeshStandardMaterial({
+                color: 0x333335,
+                roughness: 0.9,
+                metalness: 0.1,
+                flatShading: true // Low poly look for tiny bits
+            });
+
+            const debrisGeoBase = new THREE.DodecahedronGeometry(0.5, 0);
+
+            for (let i = 0; i < 150; i++) {
+                // Randomly scale geometry slightly per instance for variety
+                const geo = debrisGeoBase.clone();
+                const scale = 0.2 + Math.random() * 1.5;
+                geo.scale(scale, scale, scale);
+                
+                // Jitter vertices a bit to make them less perfect
+                const posAttr = geo.attributes.position;
+                for(let j=0; j<posAttr.count; j++){
+                    posAttr.setX(j, posAttr.getX(j) + (Math.random()-0.5)*0.2);
+                    posAttr.setY(j, posAttr.getY(j) + (Math.random()-0.5)*0.2);
+                    posAttr.setZ(j, posAttr.getZ(j) + (Math.random()-0.5)*0.2);
+                }
+                geo.computeVertexNormals();
+
+                const mesh = new THREE.Mesh(geo, debrisMat);
+                
+                // Position randomly in a spherical shell around the main deposit
+                const radius = 15 + Math.random() * 25;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                
+                mesh.position.set(
+                    radius * Math.sin(phi) * Math.cos(theta),
+                    radius * Math.sin(phi) * Math.sin(theta),
+                    radius * Math.cos(phi)
+                );
+                
+                // Random rotation
+                mesh.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+                
+                // Store random rotation speeds for animation
+                mesh.userData = {
+                    rx: (Math.random() - 0.5) * 0.02,
+                    ry: (Math.random() - 0.5) * 0.02,
+                    rz: (Math.random() - 0.5) * 0.02,
+                    orbitSpeed: (Math.random() * 0.005) + 0.001
+                };
+                
+                mesh.castShadow = true;
+                debrisGroup.add(mesh);
+            }
+            scene.add(debrisGroup);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const time = clock.getElapsedTime();
+
+            // Update shader time if needed
+            if (depositMesh && depositMesh.material.userData.shader) {
+                depositMesh.material.userData.shader.uniforms.uTime.value = time;
+            }
+
+            // Slowly orbit debris
+            if (debrisGroup) {
+                debrisGroup.rotation.y = time * 0.02;
+                debrisGroup.rotation.z = time * 0.01;
+                
+                debrisGroup.children.forEach(child => {
+                    child.rotation.x += child.userData.rx;
+                    child.rotation.y += child.userData.ry;
+                    child.rotation.z += child.userData.rz;
+                });
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Initialize everything when window loads
+        window.onload = init;
+    </script>
+</body>
+</html>

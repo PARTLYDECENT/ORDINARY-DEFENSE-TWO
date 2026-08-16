@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Procedural 3D Hydrocarbon Deposit</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050505;
+            background: radial-gradient(circle at center, #1a1a24 0%, #050505 100%);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #fff;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Glassmorphism UI Panel */
+        #ui-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 300px;
+            background: rgba(20, 20, 25, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            z-index: 10;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            transition: transform 0.3s ease;
+        }
+
+        h1 {
+            margin: 0 0 8px 0;
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            background: -webkit-linear-gradient(45deg, #ff7eb3, #7eb3ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            margin: 0 0 24px 0;
+            font-size: 0.8rem;
+            color: #aaa;
+            line-height: 1.4;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+            color: #ddd;
+            font-weight: 500;
+        }
+
+        .control-value {
+            color: #88ccff;
+            font-family: monospace;
+        }
+
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        
+        input[type=range]:focus {
+            outline: none;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            border: 1px solid rgba(0,0,0,0.3);
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+            transition: transform 0.1s;
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        /* Loading Screen */
+        #loader {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #050505;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            color: #fff;
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+            transition: opacity 0.5s ease;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255,255,255,0.1);
+            border-top-color: #7eb3ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 15px;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* Responsive UI for Mobile */
+        @media (max-width: 600px) {
+            #ui-panel {
+                top: auto;
+                bottom: 20px;
+                right: 50%;
+                transform: translateX(50%);
+                width: calc(100% - 40px);
+                max-width: 350px;
+                padding: 16px;
+            }
+        }
+    </style>
+    
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        Synthesizing Hydrocarbons...
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-panel">
+        <h1>Hydrocarbon Goo</h1>
+        <p class="subtitle">Procedural volume utilizing analytical normals & thin-film interference.</p>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Viscosity (Speed)</span>
+                <span class="control-value" id="val-speed">1.0</span>
+            </div>
+            <input type="range" id="ctrl-speed" min="0.1" max="3.0" step="0.1" value="1.0">
+        </div>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Instability (Amplitude)</span>
+                <span class="control-value" id="val-amp">1.0</span>
+            </div>
+            <input type="range" id="ctrl-amp" min="0.0" max="2.5" step="0.05" value="1.0">
+        </div>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Iridescence (Oil Slick)</span>
+                <span class="control-value" id="val-irid">1.5</span>
+            </div>
+            <input type="range" id="ctrl-irid" min="0.0" max="5.0" step="0.1" value="1.5">
+        </div>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Specular Gloss</span>
+                <span class="control-value" id="val-spec">2.0</span>
+            </div>
+            <input type="range" id="ctrl-spec" min="0.0" max="4.0" step="0.1" value="2.0">
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        let scene, camera, renderer, composer, controls;
+        let blobMesh, shaderMaterial;
+        let clock = new THREE.Clock();
+
+        // UI Parameters connected to uniforms
+        const params = {
+            speed: 1.0,
+            amplitude: 1.0,
+            iridescence: 1.5,
+            specular: 2.0
+        };
+
+        // DOM Elements
+        const container = document.getElementById('canvas-container');
+        const loader = document.getElementById('loader');
+
+        init();
+        animate();
+
+        function init() {
+            // Scene Setup
+            scene = new THREE.Scene();
+            // Subtle ambient fog matching background
+            scene.fog = new THREE.FogExp2(0x0a0a12, 0.03);
+
+            // Camera Setup
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 0, 7);
+
+            // Renderer Setup
+            renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance", alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Limit pixel ratio for performance
+            renderer.setClearColor(0x000000, 0); // Transparent to show CSS background
+            container.appendChild(renderer.domElement);
+
+            // Controls
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 3;
+            controls.maxDistance = 15;
+            controls.enablePan = false;
+
+            
+            // We use a high-res icosahedron. 
+            // Detail 64 = ~40,962 vertices. Perfect balance of smoothness and performance.
+            const geometry = new THREE.IcosahedronGeometry(1.5, 64);
+
+            // GLSL Vertex Shader
+            const vertexShader = `
+                uniform float uTime;
+                uniform float uAmplitude;
+
+                varying vec3 vNormal;
+                varying vec3 vPosition;
+                varying vec3 vViewPosition;
+                varying float vNoise;
+
+                // 3D Simplex Noise by Ashima Arts
+                vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0);}
+                vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
+                
+                float snoise(vec3 v){ 
+                    const vec2  C = vec2(1.0/6.0, 1.0/3.0) ;
+                    const vec4  D = vec4(0.0, 0.5, 1.0, 2.0);
+
+                    // First corner
+                    vec3 i  = floor(v + dot(v, C.yyy) );
+                    vec3 x0 = v - i + dot(i, C.xxx) ;
+
+                    // Other corners
+                    vec3 g = step(x0.yzx, x0.xyz);
+                    vec3 l = 1.0 - g;
+                    vec3 i1 = min( g.xyz, l.zxy );
+                    vec3 i2 = max( g.xyz, l.zxy );
+
+                    //  x0 = x0 - 0.0 + 0.0 * C 
+                    vec3 x1 = x0 - i1 + 1.0 * C.xxx;
+                    vec3 x2 = x0 - i2 + 2.0 * C.xxx;
+                    vec3 x3 = x0 - 1.0 + 3.0 * C.xxx;
+
+                    // Permutations
+                    i = mod(i, 289.0 ); 
+                    vec4 p = permute( permute( permute( 
+                                i.z + vec4(0.0, i1.z, i2.z, 1.0 ))
+                            + i.y + vec4(0.0, i1.y, i2.y, 1.0 )) 
+                            + i.x + vec4(0.0, i1.x, i2.x, 1.0 ));
+
+                    // Gradients
+                    // ( N*N points uniformly over a square, mapped onto an octahedron.)
+                    float n_ = 1.0/7.0; // N=7
+                    vec3  ns = n_ * D.wyz - D.xzx;
+
+                    vec4 j = p - 49.0 * floor(p * ns.z *ns.z);  //  mod(p,N*N)
+
+                    vec4 x_ = floor(j * ns.z);
+                    vec4 y_ = floor(j - 7.0 * x_ );    // mod(j,N)
+
+                    vec4 x = x_ *ns.x + ns.yyyy;
+                    vec4 y = y_ *ns.x + ns.yyyy;
+                    vec4 h = 1.0 - abs(x) - abs(y);
+
+                    vec4 b0 = vec4( x.xy, y.xy );
+                    vec4 b1 = vec4( x.zw, y.zw );
+
+                    vec4 s0 = floor(b0)*2.0 + 1.0;
+                    vec4 s1 = floor(b1)*2.0 + 1.0;
+                    vec4 sh = -step(h, vec4(0.0));
+
+                    vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy ;
+                    vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww ;
+
+                    vec3 p0 = vec3(a0.xy,h.x);
+                    vec3 p1 = vec3(a0.zw,h.y);
+                    vec3 p2 = vec3(a1.xy,h.z);
+                    vec3 p3 = vec3(a1.zw,h.w);
+
+                    //Normalise gradients
+                    vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2, p2), dot(p3,p3)));
+                    p0 *= norm.x;
+                    p1 *= norm.y;
+                    p2 *= norm.z;
+                    p3 *= norm.w;
+
+                    // Mix final noise value
+                    vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+                    m = m * m;
+                    return 42.0 * dot( m*m, vec4( dot(p0,x0), dot(p1,x1), 
+                                                dot(p2,x2), dot(p3,x3) ) );
+                }
+
+                // Helper to get noise value at a specific position
+                float getNoise(vec3 p) {
+                    // Two octaves of noise for organic blob shape + small details
+                    float n1 = snoise(p * 0.9 + uTime * 0.2) * 0.4;
+                    float n2 = snoise(p * 2.8 - uTime * 0.3) * 0.1;
+                    return (n1 + n2) * uAmplitude;
+                }
+
+                void main() {
+                    vec3 pos = position;
+                    
+                    // Displacement scalar
+                    float noiseVal = getNoise(pos);
+                    vNoise = noiseVal;
+                    
+                    // Base displaced position
+                    vec3 displacedPos = pos + normal * noiseVal;
+
+                    // --- Analytical Normal Recalculation ---
+                    // By sampling the noise function slightly offset from the current vertex,
+                    // we can calculate the true normal of the displaced surface. This prevents
+                    // the mesh from looking flat-shaded or requiring insane polycounts.
+                    float offset = 0.01;
+                    
+                    // Create orthogonal vectors to the normal
+                    vec3 tangent;
+                    if(abs(normal.y) > 0.999) {
+                        tangent = vec3(1.0, 0.0, 0.0);
+                    } else {
+                        tangent = normalize(cross(normal, vec3(0.0, 1.0, 0.0)));
+                    }
+                    vec3 bitangent = normalize(cross(normal, tangent));
+
+                    // Get offset positions
+                    vec3 pA = pos + tangent * offset;
+                    vec3 pB = pos + bitangent * offset;
+
+                    // Since it's a sphere centered at 0,0,0, normal at offset points is just normalize(p)
+                    vec3 normA = normalize(pA);
+                    vec3 normB = normalize(pB);
+
+                    // Get displaced offset positions
+                    vec3 displacedA = pA + normA * getNoise(pA);
+                    vec3 displacedB = pB + normB * getNoise(pB);
+
+                    // Cross product of vectors between displaced points gives the new normal
+                    vec3 modifiedNormal = normalize(cross(displacedA - displacedPos, displacedB - displacedPos));
+                    
+                    // Assign varyings for Fragment Shader
+                    vNormal = modifiedNormal;
+                    vPosition = displacedPos;
+
+                    // Standard MVP transformation
+                    vec4 mvPosition = modelViewMatrix * vec4(displacedPos, 1.0);
+                    vViewPosition = -mvPosition.xyz;
+                    gl_Position = projectionMatrix * mvPosition;
+                }
+            `;
+
+            const fragmentShader = `
+                uniform float uTime;
+                uniform float uIridescence;
+                uniform float uSpecular;
+
+                varying vec3 vNormal;
+                varying vec3 vPosition;
+                varying vec3 vViewPosition;
+                varying float vNoise;
+
+                // Cosine based color palette (Inigo Quilez)
+                vec3 palette( in float t, in vec3 a, in vec3 b, in vec3 c, in vec3 d ) {
+                    return a + b*cos( 6.28318530718 * (c*t+d) );
+                }
+
+                void main() {
+                    vec3 viewDir = normalize(vViewPosition);
+                    vec3 normal = normalize(vNormal);
+
+                    // Base hydrocarbon color (Dark, oily, almost black-blue)
+                    vec3 baseColor = vec3(0.02, 0.02, 0.03);
+
+                    // Fresnel calculation for viewing angle dependency
+                    float fresnel = dot(viewDir, normal);
+                    fresnel = clamp(1.0 - fresnel, 0.0, 1.0);
+                    float fresnelPow3 = pow(fresnel, 3.0);
+                    float fresnelPow5 = pow(fresnel, 5.0);
+
+                    // --- Iridescence (Thin-Film Interference) ---
+                    // Combine fresnel, noise, and time to sweep through the color palette
+                    float colorT = fresnel * 1.5 + vNoise * uIridescence + uTime * 0.15;
+                    
+                    // Oil slick palette
+                    vec3 pA = vec3(0.5, 0.5, 0.5);
+                    vec3 pB = vec3(0.5, 0.5, 0.5);
+                    vec3 pC = vec3(1.0, 1.0, 1.0);
+                    vec3 pD = vec3(0.0, 0.33, 0.67);
+                    vec3 iridescenceColor = palette(colorT, pA, pB, pC, pD);
+
+                    // --- Lighting Setup ---
+                    // Main light (Key)
+                    vec3 lightDir1 = normalize(vec3(1.0, 1.0, 1.0));
+                    vec3 lightColor1 = vec3(1.0, 0.95, 0.9);
+                    
+                    // Rim light (Fill)
+                    vec3 lightDir2 = normalize(vec3(-1.0, -0.5, -1.0));
+                    vec3 lightColor2 = vec3(0.3, 0.4, 0.8);
+
+                    // Diffuse terms
+                    float diff1 = max(dot(normal, lightDir1), 0.0);
+                    float diff2 = max(dot(normal, lightDir2), 0.0);
+                    
+                    // Specular terms (Blinn-Phong)
+                    vec3 half1 = normalize(lightDir1 + viewDir);
+                    vec3 half2 = normalize(lightDir2 + viewDir);
+                    
+                    // Intense glossiness for wet/oily look
+                    float spec1 = pow(max(dot(normal, half1), 0.0), 128.0) * uSpecular * 1.5;
+                    float spec2 = pow(max(dot(normal, half2), 0.0), 64.0) * uSpecular * 0.5;
+
+                    // Combine diffuse light
+                    vec3 diffuse = baseColor * (diff1 * lightColor1 + diff2 * lightColor2 + 0.1);
+
+                    // --- Final Composite ---
+                    vec3 finalColor = diffuse;
+
+                    // Add iridescence prominently at grazing angles (fresnel)
+                    finalColor += mix(baseColor, iridescenceColor, fresnelPow3) * 0.9;
+                    
+                    // Add sharp, bright specular highlights. The highlights themselves get tinted slightly by iridescence
+                    finalColor += spec1 * mix(lightColor1, iridescenceColor, 0.3);
+                    finalColor += spec2 * mix(lightColor2, iridescenceColor, 0.6);
+
+                    // Subtle inner glow/subsurface scattering based on noise thickness
+                    float subsurface = max(0.0, vNoise) * 0.2;
+                    finalColor += iridescenceColor * subsurface;
+
+                    // Gamma correction
+                    finalColor = pow(finalColor, vec3(1.0 / 2.2));
+
+                    gl_FragColor = vec4(finalColor, 1.0);
+                }
+            `;
+
+            shaderMaterial = new THREE.ShaderMaterial({
+                vertexShader: vertexShader,
+                fragmentShader: fragmentShader,
+                uniforms: {
+                    uTime: { value: 0.0 },
+                    uAmplitude: { value: params.amplitude },
+                    uIridescence: { value: params.iridescence },
+                    uSpecular: { value: params.specular }
+                },
+                transparent: true // allows nice blending with background
+            });
+
+            blobMesh = new THREE.Mesh(geometry, shaderMaterial);
+            scene.add(blobMesh);
+
+            // Post-Processing: Unreal Bloom Pass
+            const renderScene = new RenderPass(scene, camera);
+            // Bloom config: resolution, strength, radius, threshold
+            const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.2, 0.4, 0.6);
+            
+            composer = new EffectComposer(renderer);
+            composer.addPass(renderScene);
+            composer.addPass(bloomPass);
+
+            // Handle Resize
+            window.addEventListener('resize', onWindowResize, false);
+
+            // Bind UI Controls
+            setupUIControls();
+
+            // Remove loading screen
+            setTimeout(() => {
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 500);
+            }, 800);
+        }
+
+        function setupUIControls() {
+            const bindControl = (id, paramName, uniformName) => {
+                const slider = document.getElementById(`ctrl-${id}`);
+                const valueDisplay = document.getElementById(`val-${id}`);
+                
+                slider.addEventListener('input', (e) => {
+                    const val = parseFloat(e.target.value);
+                    params[paramName] = val;
+                    valueDisplay.textContent = val.toFixed(1);
+                    
+                    if (uniformName && shaderMaterial.uniforms[uniformName]) {
+                        shaderMaterial.uniforms[uniformName].value = val;
+                    }
+                });
+            };
+
+            bindControl('speed', 'speed', null); // Speed doesn't map directly to uniform, handled in animate loop
+            bindControl('amp', 'amplitude', 'uAmplitude');
+            bindControl('irid', 'iridescence', 'uIridescence');
+            bindControl('spec', 'specular', 'uSpecular');
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+            
+            // Advance time based on viscosity/speed parameter
+            shaderMaterial.uniforms.uTime.value += delta * params.speed;
+
+            // Slowly rotate the entire blob for a better 360 view
+            blobMesh.rotation.y += delta * 0.05;
+            blobMesh.rotation.z += delta * 0.02;
+
+            controls.update();
+            
+            // Render via composer for bloom effect
+            composer.render();
+        }
+    </script>
+</body>
+</html>
