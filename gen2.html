@@ -2057,18 +2057,7 @@
 
     // Path waypoints and biome hazard zones
     const pts = level.path.map(([x, z]) => new T.Vector3(x, 0, z));
-    state.path = pts;
-    state.hazards = [];
-    const roadM = mat('stone', 3, 0.7, biome.roadTint);
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i], b = pts[i + 1], length = a.distanceTo(b);
-      const segment = new T.Mesh(new T.BoxGeometry(length + 1.5, 0.12, 1.65), roadM);
-      segment.position.copy(a).lerp(b, 0.5);
-      segment.position.y = 0.05;
-      segment.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x);
-      segment.receiveShadow = true;
-      worldGroup.add(segment);
-    }
+    buildRoute(level, pts);
 
     // Spawn Portal & Exit Bastion Gate
     const spawnGate = new T.Mesh(
