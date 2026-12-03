@@ -1245,10 +1245,21 @@
 
     /* ---- TYPE C: TESLA COIL TOWER (High-Voltage Arc Pylon) ---- */
     else if (typeId === 'tesla') {
-      const mCopper = mat('metal', 1, 1, 0xd97736);
-      const mCeramic = new T.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.1 });
-      const mOrb = new T.MeshStandardMaterial({ color: 0xe9d5ff, emissive: 0xa855f7, emissiveIntensity: 2.2, roughness: 0.15 });
-      let orbMesh, crownSpin, emitterY = 3.05;
+      const mCopper = mat('metal', 1, 1, 0xe28b48);
+      const mCeramic = new T.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3, metalness: 0.14 });
+      const mOrb = new T.MeshStandardMaterial({
+        color: 0xf5f3ff, emissive: 0x8b5cf6, emissiveIntensity: 1.6,
+        roughness: 0.12, metalness: 0.12
+      });
+      const mCapCore = new T.MeshStandardMaterial({
+        color: 0xc4b5fd, emissive: 0x7c3aed, emissiveIntensity: 0.5,
+        roughness: 0.18, metalness: 0.15
+      });
+      const mField = new T.MeshStandardMaterial({
+        color: 0xddd6fe, emissive: 0x7c3aed, emissiveIntensity: 0.35,
+        roughness: 0.2, metalness: 0.55
+      });
+      let orbMesh, crownSpin, emitterY = 3.25, discharge = 0;
       const light = new T.PointLight(0xa855f7, 1.2, 9, 2);
       light.position.set(0, emitterY, 0);
       g.add(light);
@@ -1257,40 +1268,75 @@
         while (dyn.children.length) dyn.remove(dyn.children[0]);
         const lv = tower.level;
         buildOctagonBase(lv, mOrb);
-        addMesh(new T.CylinderGeometry(0.62, 0.96, 1.05, 8), mDark, 0, 1.1, 0);
-        // Heavy transformer fins
-        for (let i = 0; i < 4; i++) {
-          const a = i * Math.PI / 2;
-          addMesh(new T.BoxGeometry(0.14, 0.85, 0.32), mSteel, Math.cos(a) * 0.84, 1.1, Math.sin(a) * 0.84).rotation.y = -a + Math.PI / 2;
+        addMesh(new T.CylinderGeometry(0.72, 1.02, 0.5, 10), mDark, 0, 0.9, 0);
+        addMesh(new T.TorusGeometry(0.78, 0.09, 8, 32), mCopper, 0, 1.18, 0).rotation.x = Math.PI / 2;
+
+        // Braced capacitor bank around the primary coil.
+        const capacitorCount = 4 + lv * 2;
+        for (let i = 0; i < capacitorCount; i++) {
+          const a = (i / capacitorCount) * Math.PI * 2;
+          const x = Math.cos(a) * 0.98, z = Math.sin(a) * 0.98;
+          const brace = addMesh(new T.BoxGeometry(0.78, 0.075, 0.11), mCopper, Math.cos(a) * 0.52, 1.83, Math.sin(a) * 0.52);
+          brace.rotation.y = -a;
+          addMesh(new T.CylinderGeometry(0.14, 0.16, 1.08, 10), mCeramic, x, 1.84, z);
+          addMesh(new T.CylinderGeometry(0.065, 0.065, 0.82, 8), mCapCore, x, 1.84, z);
+          for (const y of [1.29, 2.39]) {
+            const collar = addMesh(new T.TorusGeometry(0.16, 0.035, 6, 16), mCopper, x, y, z);
+            collar.rotation.x = Math.PI / 2;
+          }
         }
-        addMesh(new T.CylinderGeometry(0.24, 0.34, 1.65, 12), mCeramic, 0, 2.15, 0);
+
+        addMesh(new T.CylinderGeometry(0.25, 0.38, 1.82, 12), mCeramic, 0, 2.12, 0);
         const coils = 3 + lv;
         for (let i = 0; i < coils; i++) {
-          const t = addMesh(new T.TorusGeometry(0.5 - i * 0.035, 0.065, 8, 22), mCopper, 0, 1.55 + i * 0.24, 0);
+          const t = addMesh(new T.TorusGeometry(0.49 - i * 0.025, 0.075, 8, 28), mCopper, 0, 1.48 + i * 0.25, 0);
           t.rotation.x = Math.PI / 2;
         }
-        crownSpin = new T.Group(); crownSpin.position.y = emitterY; dyn.add(crownSpin);
-        const needles = 2 + lv;
+        addMesh(new T.CylinderGeometry(0.6, 0.74, 0.18, 12), mDark, 0, 2.82, 0);
+        const crownDeck = addMesh(new T.TorusGeometry(0.68, 0.075, 8, 32), mCopper, 0, 2.94, 0);
+        crownDeck.rotation.x = Math.PI / 2;
+
+        crownSpin = new T.Group();
+        crownSpin.position.y = emitterY;
+        dyn.add(crownSpin);
+        const needles = 4 + lv * 2;
         for (let i = 0; i < needles; i++) {
           const a = (i / needles) * Math.PI * 2;
-          const sp = addMesh(new T.ConeGeometry(0.06, 0.45, 6), mBrass, Math.cos(a) * 0.56, 0.12, Math.sin(a) * 0.56, crownSpin);
-          sp.rotation.z = -Math.cos(a) * 0.55;
-          sp.rotation.x = Math.sin(a) * 0.55;
+          const sp = addMesh(new T.ConeGeometry(0.075, 0.58, 6), mBrass, Math.cos(a) * 0.68, 0.12, Math.sin(a) * 0.68, crownSpin);
+          sp.rotation.z = -Math.cos(a) * 0.62;
+          sp.rotation.x = Math.sin(a) * 0.62;
         }
-        orbMesh = addMesh(new T.SphereGeometry(0.32 + lv * 0.05, 16, 14), mOrb, 0, emitterY, 0);
+        for (let i = 0; i < 3; i++) {
+          const fieldRing = addMesh(
+            new T.TorusGeometry(0.55 + i * 0.17, 0.028, 6, 32),
+            mField, 0, 0, 0, crownSpin
+          );
+          fieldRing.rotation.set(i * 0.72, i * 0.94, i * 0.48);
+        }
+        orbMesh = addMesh(new T.SphereGeometry(0.32 + lv * 0.045, 20, 16), mOrb, 0, emitterY, 0);
         ring.scale.setScalar(tower.range);
       };
 
       tower.update = (dt, enemies) => {
         crownSpin.rotation.y += dt * (1.2 + tower.level * 0.5);
-        orbMesh.scale.setScalar(1 + Math.sin(performance.now() * 0.008) * 0.09);
-        light.intensity = Math.max(1.2, light.intensity * 0.88);
-        tower.cooldown -= dt;
+        crownSpin.rotation.z += dt * 0.22;
+        tower.cooldown = Math.max(0, tower.cooldown - dt);
+        const cooldown = def.cooldown[tower.level - 1];
+        const recharge = Math.max(0, 1 - tower.cooldown / cooldown);
+        const pulse = 0.22 + 0.16 * (0.5 + 0.5 * Math.sin(performance.now() * 0.004));
+        const energy = Math.max(pulse, recharge * 0.72, discharge);
+        discharge = Math.max(0, discharge - dt * 3.8);
+        orbMesh.scale.setScalar(1 + Math.sin(performance.now() * 0.008) * 0.03 + energy * 0.08);
+        mOrb.emissiveIntensity = 1.6 + energy * 2.2;
+        mCapCore.emissiveIntensity = 0.5 + energy * 1.6;
+        mField.emissiveIntensity = 0.35 + energy * 1.5;
+        light.intensity = 1.2 + energy * 3.4;
         if (tower.cooldown > 0) return;
         const first = findTarget(tower, enemies);
         if (!first) return;
 
         tower.cooldown = def.cooldown[tower.level - 1];
+        discharge = 1;
         const maxChains = def.chains[tower.level - 1];
         const dmg = def.damage[tower.level - 1];
         const hitSet = new Set([first]);
@@ -1316,6 +1362,7 @@
         chainList.forEach((e, idx) => {
           const ep = e.group.position.clone().add(new T.Vector3(0, 0.5, 0));
           spawnLightningArc(prevPos, ep);
+          spawnKillSparks(ep, 0xc4b5fd, 6 + tower.level * 2);
           damageEnemy(e, dmg * Math.pow(0.84, idx), tower);
           prevPos = ep;
         });
@@ -1784,24 +1831,37 @@
 
   function spawnLightningArc(a, b) {
     const pts = [];
-    const segs = 7;
+    const segs = 10;
     for (let i = 0; i <= segs; i++) {
       const p = new T.Vector3().lerpVectors(a, b, i / segs);
       if (i > 0 && i < segs) {
-        p.x += (Math.random() - 0.5) * 0.65;
-        p.y += (Math.random() - 0.5) * 0.5;
-        p.z += (Math.random() - 0.5) * 0.65;
+        p.x += (Math.random() - 0.5) * 0.8;
+        p.y += (Math.random() - 0.5) * 0.65;
+        p.z += (Math.random() - 0.5) * 0.8;
       }
       pts.push(p);
     }
     const geo = new T.BufferGeometry().setFromPoints(pts);
-    const matL = new T.LineBasicMaterial({ color: 0xe9d5ff, transparent: true, opacity: 1 });
-    const line = new T.Line(geo, matL);
-    fxGroup.add(line);
+    const glowMat = new T.LineBasicMaterial({
+      color: 0x8b5cf6, transparent: true, opacity: 0.5,
+      blending: T.AdditiveBlending, depthWrite: false
+    });
+    const coreMat = new T.LineBasicMaterial({
+      color: 0xf5f3ff, transparent: true, opacity: 1,
+      blending: T.AdditiveBlending, depthWrite: false
+    });
+    const glow = new T.Line(geo, glowMat);
+    const core = new T.Line(geo, coreMat);
+    fxGroup.add(glow, core);
     fxList.push({
-      life: 0.16, max: 0.16,
-      update(dt) { this.life -= dt; matL.opacity = Math.max(0, this.life / this.max); },
-      remove() { fxGroup.remove(line); geo.dispose(); matL.dispose(); }
+      life: 0.2, max: 0.2,
+      update(dt) {
+        this.life -= dt;
+        const fade = Math.max(0, this.life / this.max);
+        glowMat.opacity = fade * 0.5;
+        coreMat.opacity = fade;
+      },
+      remove() { fxGroup.remove(glow, core); geo.dispose(); glowMat.dispose(); coreMat.dispose(); }
     });
   }
 
@@ -2257,8 +2317,16 @@
       model.scale.set(scale, scale, scale);
       const center = box.getCenter(new T.Vector3());
       model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+      const wreckMaterial = mat('metal', 2, 2, 0xb8c1cc, {
+        roughness: 1,
+        metalness: 0.72
+      });
       model.traverse(c => {
-        if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; }
+        if (c.isMesh) {
+          c.material = wreckMaterial;
+          c.castShadow = true;
+          c.receiveShadow = true;
+        }
       });
       const wrapper = new T.Group();
       wrapper.add(model);

@@ -1102,15 +1102,48 @@
         });
 
         /* ==========================================
-           SYNTHESIZED BIO-AUDIO CONTROLLER
+           AUDIO CONTROLLER
            ========================================== */
+        const TURRET_SOUND_PATHS = Object.freeze({
+            spore: 'assets/sfx/turret1.wav',
+            laser: 'assets/sfx/turret2.wav',
+            frost: 'assets/sfx/turret3.wav',
+            tesla: 'assets/sfx/turret4.wav',
+            artillery: 'assets/sfx/turret5.wav',
+            thermal: 'assets/sfx/turret6.wav',
+            bio_corroder: 'assets/sfx/turret7.wav',
+            plasma_obelisk: 'assets/sfx/turret8.wav',
+            drone_factory: 'assets/sfx/turret9.wav',
+            supertower: 'assets/sfx/turret10.wav'
+        });
+
         class AudioSynthController {
             constructor() {
                 this.ctx = null;
+                this.turretSounds = new Map();
             }
             init() {
                 if (this.ctx) return;
                 this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            playTurretShot(turretType) {
+                if (!gameState.soundEnabled) return;
+
+                const path = TURRET_SOUND_PATHS[turretType];
+                if (!path) return;
+
+                let sound = this.turretSounds.get(turretType);
+                if (!sound) {
+                    sound = new Audio(path);
+                    sound.volume = 0.5;
+                    this.turretSounds.set(turretType, sound);
+                }
+
+                const playback = sound.cloneNode();
+                playback.volume = sound.volume;
+                playback.play().catch(error => {
+                    console.error(`Unable to play turret sound "${path}":`, error);
+                });
             }
             playBuild() {
                 if (!gameState.soundEnabled) return;
@@ -1214,6 +1247,7 @@
             }
         }
         const audio = new AudioSynthController();
+        window.audio = audio;
 
         /* ==========================================
            REAL-TIME DIJKSTRA SDF PATHFINDING

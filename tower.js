@@ -2130,6 +2130,7 @@ window.SporeTower = class SporeTower {
 
     shoot() {
         this.cooldown = this.specs.fireRate * (window.moraleFireRateBuff || 1.0);
+        audio.playTurretShot(this.type);
 
         if (this.type === 'bio_corroder') {
             const startPos = new THREE.Vector3(0, 0, 0.45).applyMatrix4(this.turretHead.matrixWorld);
@@ -2152,9 +2153,6 @@ window.SporeTower = class SporeTower {
             this.muzzleFlashMesh.material.opacity = 0.85;
             this.muzzleFlashTimer = 0.12;
 
-            if (window.audio) {
-                if (typeof window.audio.playShoot === 'function') window.audio.playShoot();
-            }
         } else if (this.type === 'plasma_obelisk') {
             const startPos = new THREE.Vector3(0, 0.4, 0).applyMatrix4(this.turretHead.matrixWorld);
             projectiles.push(new BioSporeProjectile(
@@ -2176,10 +2174,6 @@ window.SporeTower = class SporeTower {
             this.muzzleFlashMesh.material.opacity = 0.95;
             this.muzzleFlashTimer = 0.15;
 
-            if (window.audio) {
-                if (typeof window.audio.playLaserShoot === 'function') window.audio.playLaserShoot();
-                else if (typeof window.audio.playShoot === 'function') window.audio.playShoot();
-            }
         } else if (this.type === 'laser') {
             // ==========================================
             // RAILGUN: ELECTRIC KINETIC ENERGY DISCHARGE
@@ -2220,7 +2214,6 @@ window.SporeTower = class SporeTower {
             this.muzzleFlashMesh.material.opacity = 0.95;
             this.muzzleFlashTimer = 0.08;
 
-            audio.playShoot();
         } else if (this.type === 'frost') {
             // ==========================================
             // MISSILE BATTERY: LAUNCH GUIDED HE ROCKET
@@ -2249,7 +2242,6 @@ window.SporeTower = class SporeTower {
             this.muzzleFlashMesh.material.opacity = 0.9;
             this.muzzleFlashTimer = 0.12;
 
-            audio.playShoot();
         } else if (this.type === 'tesla') {
             // ==========================================
             // TESLA PYLON: CHAIN ELECTRIC DISCHARGE
@@ -2304,7 +2296,6 @@ window.SporeTower = class SporeTower {
             this.muzzleFlashMesh.material.opacity = 0.95;
             this.muzzleFlashTimer = 0.12;
 
-            audio.playShoot();
         } else if (this.type === 'artillery') {
             // ==========================================
             // PLASMA ARTILLERY: LAUNCH PARABOLIC SHELL
@@ -2336,7 +2327,6 @@ window.SporeTower = class SporeTower {
             this.muzzleFlashMesh.material.opacity = 0.98;
             this.muzzleFlashTimer = 0.18;
 
-            audio.playShoot();
         } else if (this.type === 'thermal') {
             // ==========================================
             // THERMAL MELTER: CONTINUOUS TARGETING BEAM
@@ -2381,7 +2371,6 @@ window.SporeTower = class SporeTower {
             this.muzzleFlashMesh.material.opacity = 0.85;
             this.muzzleFlashTimer = 0.06;
 
-            audio.playShoot();
         } else {
             // ==========================================
             // GATLING TURRET: DUAL RAPID FIRE TRACERS
@@ -2400,7 +2389,6 @@ window.SporeTower = class SporeTower {
             this.muzzleFlashMesh.material.opacity = 0.9;
             this.muzzleFlashTimer = 0.15;
 
-            audio.playShoot();
         }
     }
 
@@ -2546,7 +2534,9 @@ class CombatDrone {
                 const boltStart = this.position.clone();
                 projectiles.push(new BioSporeProjectile(boltStart, this.target, damage, 14, 0xa78bfa, false));
                 particles.spawnHitBurst(this.position, 0xa78bfa);
-                if (window.audio) audio.playShoot();
+                if (window.audio && typeof window.audio.playTurretShot === 'function') {
+                    window.audio.playTurretShot('drone_factory');
+                }
             }
 
         } else if (this.state === 'return') {

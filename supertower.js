@@ -275,13 +275,8 @@ window.SuperTower = class SuperTower extends window.SporeTower {
             window.particles.spawnExplosion(this.target.position, 0xfacc15, 20);
         }
 
-        // Sound effect
-        if (window.audio) {
-            if (typeof window.audio.playLaserShoot === 'function') {
-                window.audio.playLaserShoot();
-            } else if (typeof window.audio.playShoot === 'function') {
-                window.audio.playShoot();
-            }
+        if (window.audio && typeof window.audio.playTurretShot === 'function') {
+            window.audio.playTurretShot('supertower');
         }
     }
 }
