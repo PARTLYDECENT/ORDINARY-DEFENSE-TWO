@@ -2130,7 +2130,7 @@ window.SporeTower = class SporeTower {
 
     shoot() {
         this.cooldown = this.specs.fireRate * (window.moraleFireRateBuff || 1.0);
-        audio.playTurretShot(this.type);
+        audio.playTurretShot(this.type, this);
 
         if (this.type === 'bio_corroder') {
             const startPos = new THREE.Vector3(0, 0, 0.45).applyMatrix4(this.turretHead.matrixWorld);
@@ -2535,7 +2535,7 @@ class CombatDrone {
                 projectiles.push(new BioSporeProjectile(boltStart, this.target, damage, 14, 0xa78bfa, false));
                 particles.spawnHitBurst(this.position, 0xa78bfa);
                 if (window.audio && typeof window.audio.playTurretShot === 'function') {
-                    window.audio.playTurretShot('drone_factory');
+                    window.audio.playTurretShot('drone_factory', this);
                 }
             }
 

@@ -1116,32 +1116,54 @@
             drone_factory: 'assets/sfx/turret9.wav',
             supertower: 'assets/sfx/turret10.wav'
         });
+        const TURRET_SOUND_INTERVALS = Object.freeze({
+            spore: 0.14,
+            laser: 0.18,
+            frost: 0.2,
+            tesla: 0.22,
+            artillery: 0.32,
+            thermal: 0.18,
+            bio_corroder: 0.24,
+            plasma_obelisk: 0.28,
+            drone_factory: 0.24,
+            supertower: 0.4
+        });
 
         class AudioSynthController {
             constructor() {
                 this.ctx = null;
-                this.turretSounds = new Map();
+                this.turretSounds = new WeakMap();
+                this.lastTurretSoundAt = new WeakMap();
+                this.reportedTurretSoundErrors = new WeakSet();
             }
             init() {
                 if (this.ctx) return;
                 this.ctx = new (window.AudioContext || window.webkitAudioContext)();
             }
-            playTurretShot(turretType) {
-                if (!gameState.soundEnabled) return;
+            playTurretShot(turretType, turret) {
+                if (!gameState.soundEnabled || !turret) return;
 
                 const path = TURRET_SOUND_PATHS[turretType];
                 if (!path) return;
 
-                let sound = this.turretSounds.get(turretType);
+                const now = performance.now() / 1000;
+                const lastPlayed = this.lastTurretSoundAt.get(turret) || 0;
+                if (now - lastPlayed < (TURRET_SOUND_INTERVALS[turretType] || 0.2)) return;
+                this.lastTurretSoundAt.set(turret, now);
+
+                let sound = this.turretSounds.get(turret);
                 if (!sound) {
                     sound = new Audio(path);
-                    sound.volume = 0.5;
-                    this.turretSounds.set(turretType, sound);
+                    sound.preload = 'auto';
+                    sound.volume = 0.6;
+                    this.turretSounds.set(turret, sound);
                 }
 
-                const playback = sound.cloneNode();
-                playback.volume = sound.volume;
-                playback.play().catch(error => {
+                sound.pause();
+                sound.currentTime = 0;
+                sound.play().catch(error => {
+                    if (this.reportedTurretSoundErrors.has(turret)) return;
+                    this.reportedTurretSoundErrors.add(turret);
                     console.error(`Unable to play turret sound "${path}":`, error);
                 });
             }

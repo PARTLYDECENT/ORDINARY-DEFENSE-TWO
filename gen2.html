@@ -489,10 +489,27 @@
   const T = THREE;
 
   /* =========================================================================
-     1. PROCEDURAL WEB AUDIO SYNTHESIZER (Zero External Assets)
+     1. AUDIO CONTROLLER
      ========================================================================= */
   const Sound = (() => {
-    let ctx = null, enabled = true, lastFlame = 0, lastCryo = 0;
+    let ctx = null, enabled = true;
+    const turretPaths = Object.freeze({
+      spore: 'assets/sfx/turret1.wav',
+      laser: 'assets/sfx/turret2.wav',
+      flame: 'assets/sfx/turret3.wav',
+      cryo: 'assets/sfx/turret4.wav',
+      tesla: 'assets/sfx/turret5.wav',
+      mortar: 'assets/sfx/turret6.wav',
+      plasma: 'assets/sfx/turret7.wav',
+      corroder: 'assets/sfx/turret8.wav'
+    });
+    const turretIntervals = Object.freeze({
+      spore: 0.14, laser: 0.18, flame: 0.24, cryo: 0.24,
+      tesla: 0.22, mortar: 0.32, plasma: 0.28, corroder: 0.24
+    });
+    const turretVoices = new WeakMap();
+    const turretLastPlayed = new WeakMap();
+    const turretErrorsReported = new WeakSet();
     function init() {
       if (!ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -527,27 +544,41 @@
       src.connect(flt); flt.connect(g); g.connect(ctx.destination);
       src.start(now);
     }
+    function playTurret(type, tower) {
+      if (!enabled || !tower) return;
+      const path = turretPaths[type];
+      if (!path) return;
+
+      const now = performance.now() / 1000;
+      const lastPlayed = turretLastPlayed.get(tower) || 0;
+      if (now - lastPlayed < (turretIntervals[type] || 0.2)) return;
+      turretLastPlayed.set(tower, now);
+
+      let voice = turretVoices.get(tower);
+      if (!voice) {
+        voice = new Audio(path);
+        voice.preload = 'auto';
+        voice.volume = 0.6;
+        turretVoices.set(tower, voice);
+      }
+
+      voice.pause();
+      voice.currentTime = 0;
+      voice.play().catch(error => {
+        if (turretErrorsReported.has(tower)) return;
+        turretErrorsReported.add(tower);
+        console.error(`Unable to play turret sound "${path}":`, error);
+      });
+    }
     return {
       get enabled() { return enabled; },
       toggle() { enabled = !enabled; return enabled; },
+      turret: playTurret,
       build() { tone(190, 0.14, 'triangle', 0.11, 320); tone(380, 0.1, 'sine', 0.06, 480); },
       upgrade() { tone(330, 0.12, 'triangle', 0.1, 440); setTimeout(() => tone(554, 0.18, 'triangle', 0.1, 660), 90); },
       sell() { tone(520, 0.1, 'sine', 0.08, 360); setTimeout(() => tone(660, 0.12, 'sine', 0.08, 780), 70); },
       wave() { tone(220, 0.25, 'sawtooth', 0.07, 196); setTimeout(() => tone(294, 0.35, 'sawtooth', 0.07, 330), 180); },
       boom() { noise(0.28, 0.12, 220, 'lowpass'); tone(95, 0.26, 'sine', 0.14, 30); },
-      zap() { tone(880, 0.08, 'sawtooth', 0.06, 220); noise(0.06, 0.05, 2400, 'highpass'); },
-      flame() {
-        const now = performance.now();
-        if (now - lastFlame < 120) return;
-        lastFlame = now;
-        noise(0.14, 0.035, 520, 'bandpass');
-      },
-      cryo() {
-        const now = performance.now();
-        if (now - lastCryo < 180) return;
-        lastCryo = now;
-        noise(0.16, 0.025, 2200, 'bandpass');
-      },
       kill() { tone(440 + Math.random() * 140, 0.08, 'sine', 0.04, 680); },
       leak() { tone(160, 0.25, 'sawtooth', 0.1, 90); },
       win() { [440, 554, 659, 880].forEach((f, i) => setTimeout(() => tone(f, 0.25, 'triangle', 0.1), i * 110)); },
@@ -581,7 +612,7 @@
   }
 
   const pbrCache = {};
-  function genPBR(kind, S = ['dirt', 'sand', 'snow', 'obsidian'].includes(kind) ? 384 : 256) {
+  function genPBR(kind, S = kind === 'hull' ? 512 : ['dirt', 'sand', 'snow', 'obsidian'].includes(kind) ? 384 : 256) {
     if (pbrCache[kind]) return pbrCache[kind];
     const H = new Float32Array(S * S);
     const A = new Uint8ClampedArray(S * S * 4);
@@ -595,7 +626,48 @@
         const n3 = fbm(u * 96, v * 96, 96, 96);
         let h, r, g, b, ro, me;
 
-        if (kind === 'metal') {
+        if (kind === 'hull') {
+          const panelU = u * 8, panelV = v * 6;
+          const px = panelU - Math.floor(panelU), py = panelV - Math.floor(panelV);
+          const edge = Math.min(px, 1 - px, py, 1 - py);
+          const panel = hash(Math.floor(panelU), Math.floor(panelV));
+          const scorch = Math.max(0, fbm(u * 10 + 7, v * 10 - 3, 10, 10) - 0.56) * 2.4;
+          const scratch = Math.max(0, 0.08 - Math.abs(Math.sin(u * 190 + n2 * 7))) * n3 * 1.6;
+          const rivet = Math.min(
+            Math.hypot(px - 0.07, py - 0.07),
+            Math.hypot(px - 0.93, py - 0.07),
+            Math.hypot(px - 0.07, py - 0.93),
+            Math.hypot(px - 0.93, py - 0.93)
+          ) < 0.022;
+          const shade = 0.9 + n * 0.12 + n2 * 0.06;
+          const panelTint = (panel - 0.5) * 38;
+          h = 0.16 + n * 0.12 + n2 * 0.06 + (edge < 0.014 ? -0.12 : 0) + (rivet ? 0.32 : 0);
+          r = 184 * shade + panelTint - scorch * 82 - scratch * 24;
+          g = 199 * shade + panelTint * 0.92 - scorch * 88 - scratch * 28;
+          b = 215 * shade + panelTint * 0.82 - scorch * 94 - scratch * 32;
+
+          if (edge < 0.014) {
+            r *= 0.38; g *= 0.4; b *= 0.44;
+          } else if (edge < 0.03) {
+            r += 15; g += 17; b += 18;
+          }
+          if (rivet) { r += 18; g += 20; b += 22; }
+
+          const accentPanel = panel > 0.84 && panel < 0.93 && px > 0.08 && px < 0.92 && py > 0.08 && py < 0.92;
+          const accent = panel > 0.78 && panel < 0.94 && px > 0.76 && px < 0.86 && py > 0.12 && py < 0.88;
+          const warning = panel < 0.08 && py > 0.7 && py < 0.96;
+          if (accentPanel) { r = 64 + n2 * 24; g = 137 + n2 * 30; b = 171 + n2 * 32; }
+          if (accent) { r = 34; g = 151 + n2 * 30; b = 190 + n2 * 32; }
+          if (warning) {
+            const stripe = Math.floor((px + py) * 22) % 2 === 0;
+            r = stripe ? 238 : 35;
+            g = stripe ? 169 : 42;
+            b = stripe ? 54 : 51;
+          }
+
+          ro = 0.58 + n2 * 0.2 + scorch * 0.25 + scratch * 0.2 + (edge < 0.03 ? 0.16 : 0);
+          me = Math.max(0.2, 0.72 - scorch * 0.42 - scratch * 0.12);
+        } else if (kind === 'metal') {
           const px = (u * 3) % 1, py = (v * 3) % 1;
           const e = Math.min(px, 1 - px, py, 1 - py), seam = Math.min(1, e / 0.025);
           const rivet = Math.hypot(Math.abs(px - 0.5) - 0.4, Math.abs(py - 0.5) - 0.4) < 0.022 ? 1 : 0;
@@ -1120,7 +1192,7 @@
         md.copy(muzzle.getWorldDirection(new T.Vector3()));
 
         if (tower.firing) {
-          Sound.flame();
+          Sound.turret('flame', tower);
           acc += dt * (210 + tower.level * 60);
           while (acc >= 1) {
             acc--;
@@ -1216,7 +1288,7 @@
         ringSpin.rotation.x += dt * 1.1;
         const tgt = findTarget(tower, enemies);
         if (tgt) {
-          Sound.cryo();
+          Sound.turret('cryo', tower);
           beam.visible = true;
           const start = new T.Vector3(0, emitterY, 0);
           const end = g.worldToLocal(tgt.group.position.clone()).add(new T.Vector3(0, 0.45, 0));
@@ -1356,7 +1428,7 @@
           curr = next;
         }
 
-        Sound.zap();
+        Sound.turret('tesla', tower);
         light.intensity = 8.5;
         let prevPos = new T.Vector3(g.position.x, emitterY, g.position.z);
         chainList.forEach((e, idx) => {
@@ -1430,7 +1502,7 @@
         if (tgt && tower.cooldown <= 0 && Math.abs(dy) < 0.35) {
           tower.cooldown = def.cooldown[tower.level - 1];
           recoil = 1;
-          Sound.boom();
+          Sound.turret('mortar', tower);
           const start = new T.Vector3(g.position.x, 2.55, g.position.z);
           const targetPos = tgt.group.position.clone();
           spawnMortarShell(start, targetPos, def.damage[tower.level - 1], def.splash[tower.level - 1], tower);
@@ -1503,7 +1575,7 @@
             turret.localToWorld(muzzle);
             spawnTracer(muzzle, tgt.group.position.clone().add(new T.Vector3(0, 0.4, 0)), 0xfacc15);
             damageEnemy(tgt, def.damage[tower.level - 1], tower);
-            Sound.kill();
+            Sound.turret('spore', tower);
           }
         }
       };
@@ -1559,7 +1631,7 @@
           turret.localToWorld(muzzle);
           spawnTracer(muzzle, tgt.group.position.clone().add(new T.Vector3(0, 0.45, 0)), 0x38bdf8, 0.14);
           damageEnemy(tgt, def.damage[tower.level - 1], tower);
-          Sound.zap();
+          Sound.turret('laser', tower);
         }
       };
     }
@@ -1610,7 +1682,7 @@
           spawnTracer(start, tgt.group.position.clone().add(new T.Vector3(0, 0.5, 0)), 0xd946ef, 0.22);
           spawnExplosion(tgt.group.position.clone(), 1.2);
           damageEnemy(tgt, def.damage[tower.level - 1], tower);
-          Sound.zap();
+          Sound.turret('plasma', tower);
         }
       };
     }
@@ -1664,7 +1736,7 @@
           const dps = def.dps[tower.level - 1] * (tower.hasteMult || 1);
           tgt.burn = Math.max(tgt.burn, 2.5);
           damageEnemy(tgt, dps * dt, tower);
-          Sound.cryo();
+          Sound.turret('corroder', tower);
         } else {
           beam.visible = false;
         }
@@ -2317,9 +2389,9 @@
       model.scale.set(scale, scale, scale);
       const center = box.getCenter(new T.Vector3());
       model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-      const wreckMaterial = mat('metal', 2, 2, 0xb8c1cc, {
-        roughness: 1,
-        metalness: 0.72
+      const wreckMaterial = mat('hull', 1, 1, 0xffffff, {
+        roughness: 0.86,
+        metalness: 0.55
       });
       model.traverse(c => {
         if (c.isMesh) {

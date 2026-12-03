@@ -276,7 +276,7 @@ window.SuperTower = class SuperTower extends window.SporeTower {
         }
 
         if (window.audio && typeof window.audio.playTurretShot === 'function') {
-            window.audio.playTurretShot('supertower');
+            window.audio.playTurretShot('supertower', this);
         }
     }
 }
