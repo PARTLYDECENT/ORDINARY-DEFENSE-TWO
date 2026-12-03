@@ -2893,16 +2893,16 @@
     function preferredEnglishVoice() {
       const currentVoices = window.speechSynthesis.getVoices();
       if (currentVoices.length) availableVoices = currentVoices;
-      return availableVoices
-        .filter(voice => /^en([_-]|$)/i.test(voice.lang))
+      const en = availableVoices.filter(voice => /^en([_-]|$)/i.test(voice.lang));
+      if (!en.length) return null;
+      return en
         .map(voice => {
           const name = voice.name.toLowerCase();
-          let score = voice.lang.toLowerCase().startsWith('en-us') ? 12 : 5;
-          if (/natural|neural|premium/.test(name)) score += 100;
-          if (/online/.test(name)) score += 35;
-          if (/google.*english|english.*google/.test(name)) score += 30;
-          if (/microsoft.*(aria|jenny|guy|sara|ryan)/.test(name)) score += 25;
-          if (voice.default) score += 3;
+          let score = voice.localService ? 50 : 0; // local voices reliably produce audio offline/Linux
+          if (voice.lang.toLowerCase().startsWith('en-us')) score += 12;
+          if (/natural|neural|premium/.test(name)) score += 20;
+          if (/google.*english|english.*google/.test(name)) score += 10;
+          if (voice.default) score += 8;
           return { voice, score };
         })
         .sort((a, b) => b.score - a.score)[0]?.voice || null;
@@ -2921,6 +2921,42 @@
       panel.classList.remove('open');
     }
 
+    function speakLine(line, useDefaultVoice = false) {
+      if (!active || !('speechSynthesis' in window) || !Sound.enabled) return;
+      const utt = new SpeechSynthesisUtterance(line);
+      if (!useDefaultVoice) {
+        const v = preferredEnglishVoice();
+        if (v) utt.voice = v;
+      }
+      utt.rate = 0.98;
+      utt.pitch = 0.96;
+      utt.volume = 1.0;
+      liveEl.textContent = '🔊 SPEAKING';
+
+      // Watchdog in case browser speech engine stalls without firing onend
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (active) showStep(idx + 1);
+      }, 11000);
+
+      utt.onend = () => {
+        clearTimeout(timer);
+        liveEl.textContent = '● COMMS';
+        if (active) timer = setTimeout(() => showStep(idx + 1), 650);
+      };
+      utt.onerror = () => {
+        clearTimeout(timer);
+        if (!useDefaultVoice && active) {
+          speakLine(line, true);
+          return;
+        }
+        liveEl.textContent = '● COMMS';
+        if (active) timer = setTimeout(() => showStep(idx + 1), 5500);
+      };
+      window.speechSynthesis.resume();
+      window.speechSynthesis.speak(utt);
+    }
+
     function showStep(i) {
       if (!active) return;
       if (i >= steps.length) {
@@ -2934,20 +2970,8 @@
       stopSpeech();
 
       if ('speechSynthesis' in window && Sound.enabled) {
-        const utt = new SpeechSynthesisUtterance(line);
-        utt.voice = preferredEnglishVoice();
-        utt.rate = 0.96;
-        utt.pitch = 0.98;
-        liveEl.textContent = '🔊 SPEAKING';
-        utt.onend = () => {
-          liveEl.textContent = '● COMMS';
-          if (active) timer = setTimeout(() => showStep(idx + 1), 650);
-        };
-        utt.onerror = () => {
-          liveEl.textContent = '● COMMS';
-          if (active) timer = setTimeout(() => showStep(idx + 1), 5500);
-        };
-        window.speechSynthesis.speak(utt);
+        // Delay 60ms after cancel() so Chrome does not drop the new utterance
+        timer = setTimeout(() => speakLine(line, false), 60);
       } else {
         timer = setTimeout(() => showStep(idx + 1), 5500);
       }
