@@ -1147,8 +1147,8 @@
                 if (!path) return;
 
                 const now = performance.now() / 1000;
-                const lastPlayed = this.lastTurretSoundAt.get(turret) || 0;
-                if (now - lastPlayed < (TURRET_SOUND_INTERVALS[turretType] || 0.2)) return;
+                const lastPlayed = this.lastTurretSoundAt.get(turret);
+                if (lastPlayed !== undefined && now - lastPlayed < (TURRET_SOUND_INTERVALS[turretType] || 0.2)) return;
                 this.lastTurretSoundAt.set(turret, now);
 
                 let sound = this.turretSounds.get(turret);

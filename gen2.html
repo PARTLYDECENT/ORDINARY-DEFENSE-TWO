@@ -550,8 +550,8 @@
       if (!path) return;
 
       const now = performance.now() / 1000;
-      const lastPlayed = turretLastPlayed.get(tower) || 0;
-      if (now - lastPlayed < (turretIntervals[type] || 0.2)) return;
+      const lastPlayed = turretLastPlayed.get(tower);
+      if (lastPlayed !== undefined && now - lastPlayed < (turretIntervals[type] || 0.2)) return;
       turretLastPlayed.set(tower, now);
 
       let voice = turretVoices.get(tower);
