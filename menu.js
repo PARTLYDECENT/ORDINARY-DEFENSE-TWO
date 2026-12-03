@@ -237,6 +237,9 @@
 
                 window.startCardRise();
                 window.typeSubtitle();
+                if (typeof window.onMenuIntroComplete === 'function') {
+                    setTimeout(() => window.onMenuIntroComplete(), 1600);
+                }
             }
         }
 
@@ -285,6 +288,17 @@
     window.initStartingMenu = function () {
         if (typeof window.initMenuBackground === 'function') {
             window.initMenuBackground();
+        }
+        // Allow click or auto-shatter fallback after 2.5s if user doesn't move mouse
+        const brickGrid = document.getElementById('menu-brick-grid');
+        if (brickGrid) {
+            const triggerIfReady = () => {
+                if (!window._bricksExploded) {
+                    brickGrid.dispatchEvent(new MouseEvent('mousemove', { clientX: window.innerWidth / 2, clientY: window.innerHeight / 2 }));
+                }
+            };
+            brickGrid.addEventListener('click', triggerIfReady);
+            setTimeout(triggerIfReady, 2200);
         }
     };
 })();
