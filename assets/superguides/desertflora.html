@@ -1,0 +1,1987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D Procedural Realistic Desert Plants</title>
+    <!-- Tailwind CSS for responsive UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #1c130d;
+            user-select: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+            touch-action: none;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Custom Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #f59e0b;
+            cursor: pointer;
+            border: 2px solid #451a03;
+            box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.22);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="text-stone-100">
+
+    <!-- 3D Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Top-Left Title & Live Stats Badge -->
+    <div class="fixed top-4 left-4 z-20 pointer-events-none flex flex-col gap-2 max-w-[calc(100vw-5rem)]">
+        <div class="bg-stone-950/75 backdrop-blur-md border border-amber-200/15 rounded-2xl px-4 py-3 shadow-2xl pointer-events-auto">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/35 flex items-center justify-center text-amber-400 shrink-0">
+                    <!-- Cactus Icon -->
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v18M12 13H8a2 2 0 01-2-2V8m6 2h4a2 2 0 002-2V6M8 21h8" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white leading-tight">Sonora 3D</h1>
+                    <p class="text-[11px] text-amber-200/70 leading-tight">Procedural Desert Flora</p>
+                </div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-white/10 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-stone-300 font-mono">
+                <span id="stat-plants">Plants: 0</span>
+                <span class="text-stone-600">•</span>
+                <span id="stat-parts">Details: 0</span>
+                <span class="text-stone-600">•</span>
+                <span id="stat-fps" class="text-amber-400">60 FPS</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top-Right Toggle Controls Button -->
+    <button id="toggle-panel-btn" aria-label="Toggle Controls"
+        class="fixed top-4 right-4 z-30 bg-stone-950/80 hover:bg-stone-900/90 backdrop-blur-md border border-amber-200/20 text-white p-3 rounded-2xl shadow-xl transition-all active:scale-95 flex items-center gap-2">
+        <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+        </svg>
+        <span class="hidden sm:inline text-xs font-medium pr-1">Controls</span>
+    </button>
+
+    <!-- Collapsible Control Panel -->
+    <aside id="control-panel"
+        class="fixed top-16 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-5.5rem)] overflow-y-auto custom-scroll bg-stone-950/80 backdrop-blur-xl border border-amber-200/15 rounded-2xl p-4 shadow-2xl transition-all duration-300 origin-top-right">
+
+        <!-- Desert Composition Preset -->
+        <div class="mb-4">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-amber-200/60 mb-2">Desert Biome</label>
+            <div class="grid grid-cols-2 gap-1.5" id="preset-buttons">
+                <button data-preset="mixed" class="preset-btn px-2.5 py-2 rounded-xl text-xs font-medium border transition-all text-left bg-amber-500/20 border-amber-400/50 text-amber-200">
+                    Mixed Sonoran
+                </button>
+                <button data-preset="saguaro" class="preset-btn px-2.5 py-2 rounded-xl text-xs font-medium border transition-all text-left bg-white/5 border-white/10 text-stone-300 hover:bg-white/10">
+                    Saguaro Stand
+                </button>
+                <button data-preset="agave" class="preset-btn px-2.5 py-2 rounded-xl text-xs font-medium border transition-all text-left bg-white/5 border-white/10 text-stone-300 hover:bg-white/10">
+                    Blue Agaves
+                </button>
+                <button data-preset="prickly_pear" class="preset-btn px-2.5 py-2 rounded-xl text-xs font-medium border transition-all text-left bg-white/5 border-white/10 text-stone-300 hover:bg-white/10">
+                    Prickly Pears
+                </button>
+                <button data-preset="joshua" class="preset-btn px-2.5 py-2 rounded-xl text-xs font-medium border transition-all text-left bg-white/5 border-white/10 text-stone-300 hover:bg-white/10">
+                    Joshua Trees
+                </button>
+                <button data-preset="specimen" class="preset-btn px-2.5 py-2 rounded-xl text-xs font-medium border transition-all text-left bg-white/5 border-white/10 text-stone-300 hover:bg-white/10">
+                    Hero Saguaro
+                </button>
+            </div>
+        </div>
+
+        <!-- Climate & Atmosphere -->
+        <div class="grid grid-cols-2 gap-3 mb-4">
+            <div>
+                <label for="season-select" class="block text-[11px] font-semibold uppercase tracking-wider text-amber-200/60 mb-1.5">Season</label>
+                <select id="season-select" class="w-full bg-stone-900/90 border border-white/15 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+                    <option value="bloom" selected>Spring Bloom</option>
+                    <option value="summer">Dry Summer</option>
+                    <option value="monsoon">Monsoon Green</option>
+                </select>
+            </div>
+            <div>
+                <label for="lighting-select" class="block text-[11px] font-semibold uppercase tracking-wider text-amber-200/60 mb-1.5">Atmosphere</label>
+                <select id="lighting-select" class="w-full bg-stone-900/90 border border-white/15 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+                    <option value="sunset" selected>Sonoran Sunset</option>
+                    <option value="noon">Blazing Noon</option>
+                    <option value="dawn">Desert Dawn</option>
+                    <option value="night">Starry Night</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="space-y-3.5 mb-5">
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-stone-300">Plant Count</span>
+                    <span id="val-count" class="font-mono text-amber-400">14</span>
+                </div>
+                <input id="slider-count" type="range" min="1" max="26" step="1" value="14" class="w-full">
+            </div>
+
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-stone-300">Bloom & Scrub Density</span>
+                    <span id="val-density" class="font-mono text-amber-400">100%</span>
+                </div>
+                <input id="slider-density" type="range" min="40" max="150" step="10" value="100" class="w-full">
+            </div>
+
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-stone-300">Desert Breeze</span>
+                    <span id="val-wind" class="font-mono text-amber-400">1.0x</span>
+                </div>
+                <input id="slider-wind" type="range" min="0" max="2.5" step="0.1" value="1.0" class="w-full">
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-2">
+            <button id="btn-regenerate"
+                class="flex-1 bg-amber-500 hover:bg-amber-400 active:scale-95 text-stone-950 font-semibold text-xs py-2.5 px-3 rounded-xl transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Regenerate Desert
+            </button>
+            <button id="btn-reset-cam" title="Reset Camera"
+                class="bg-white/10 hover:bg-white/15 active:scale-95 text-white text-xs font-medium py-2.5 px-3 rounded-xl border border-white/10 transition-all">
+                Reset View
+            </button>
+        </div>
+
+        <p class="mt-3 pt-2.5 border-t border-white/10 text-[10px] text-stone-400 text-center leading-relaxed">
+            Drag to orbit • Scroll / Pinch to zoom • Right-drag to pan
+        </p>
+    </aside>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 z-50 bg-stone-950 flex flex-col items-center justify-center transition-opacity duration-500">
+        <div class="w-12 h-12 rounded-2xl border-2 border-amber-500/30 border-t-amber-400 animate-spin mb-4"></div>
+        <p class="text-sm font-medium text-amber-100 tracking-wide">Sculpting procedural desert flora...</p>
+    </div>
+
+    <script>
+    (function() {
+        'use strict';
+
+        // =========================================================================
+        // 1. DETERMINISTIC PRNG, NOISE & GEOMETRY HELPERS
+        // =========================================================================
+        class SeededRandom {
+            constructor(seed) {
+                this.seed = seed % 2147483647;
+                if (this.seed <= 0) this.seed += 2147483646;
+            }
+            next() {
+                this.seed = (this.seed * 16807) % 2147483647;
+                return (this.seed - 1) / 2147483646;
+            }
+            range(min, max) {
+                return min + this.next() * (max - min);
+            }
+            int(min, max) {
+                return Math.floor(this.range(min, max + 1));
+            }
+            pick(arr) {
+                return arr[Math.floor(this.next() * arr.length)];
+            }
+        }
+
+        function hash2D(x, y) {
+            const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+            return h - Math.floor(h);
+        }
+
+        function valueNoise2D(x, y) {
+            const ix = Math.floor(x);
+            const iy = Math.floor(y);
+            const fx = x - ix;
+            const fy = y - iy;
+            const ux = fx * fx * (3.0 - 2.0 * fx);
+            const uy = fy * fy * (3.0 - 2.0 * fy);
+
+            const a = hash2D(ix, iy);
+            const b = hash2D(ix + 1, iy);
+            const c = hash2D(ix, iy + 1);
+            const d = hash2D(ix + 1, iy + 1);
+
+            return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+        }
+
+        function fbm2D(x, y, octaves = 4) {
+            let value = 0;
+            let amp = 0.5;
+            let freq = 1.0;
+            for (let i = 0; i < octaves; i++) {
+                value += amp * valueNoise2D(x * freq, y * freq);
+                freq *= 2.04;
+                amp *= 0.5;
+            }
+            return value;
+        }
+
+        // Desert dune & arroyo terrain height function
+        function getTerrainHeight(x, z) {
+            const dist = Math.sqrt(x * x + z * z);
+            // Wind-sculpted sand ripples and rolling desert mesas
+            const dunes = (fbm2D(x * 0.032 + 4.1, z * 0.045 + 9.3, 4) - 0.48) * 3.6;
+            const windWave = Math.sin(x * 0.12 + z * 0.06 + fbm2D(x * 0.05, z * 0.05, 2) * 2.5) * 0.35;
+            const micro = (fbm2D(x * 0.18, z * 0.18, 2) - 0.5) * 0.2;
+            const centerFlat = Math.min(1.0, dist / 8.5);
+            const rimMesas = Math.max(0, (dist - 28) * 0.16);
+            return (dunes + windWave) * (0.28 + 0.72 * centerFlat) + micro + rimMesas;
+        }
+
+        // Lightweight BufferGeometry merger supporting position, normal, uv, and optional vertex colors
+        function mergeBufferGeometries(geometries) {
+            if (geometries.length === 0) return new THREE.BufferGeometry();
+            let totalVerts = 0;
+            let totalIndices = 0;
+            let hasColor = false;
+
+            for (let i = 0; i < geometries.length; i++) {
+                const g = geometries[i];
+                totalVerts += g.attributes.position.count;
+                totalIndices += g.index ? g.index.count : g.attributes.position.count;
+                if (g.attributes.color) hasColor = true;
+            }
+
+            const positions = new Float32Array(totalVerts * 3);
+            const normals = new Float32Array(totalVerts * 3);
+            const uvs = new Float32Array(totalVerts * 2);
+            const colors = hasColor ? new Float32Array(totalVerts * 3) : null;
+            const indices = new Uint32Array(totalIndices);
+
+            let vOffset = 0;
+            let iOffset = 0;
+
+            for (let i = 0; i < geometries.length; i++) {
+                const g = geometries[i];
+                const pos = g.attributes.position.array;
+                const norm = g.attributes.normal.array;
+                const uv = g.attributes.uv ? g.attributes.uv.array : null;
+                const col = g.attributes.color ? g.attributes.color.array : null;
+                const count = g.attributes.position.count;
+
+                positions.set(pos, vOffset * 3);
+                normals.set(norm, vOffset * 3);
+                if (uv) {
+                    uvs.set(uv, vOffset * 2);
+                }
+                if (hasColor) {
+                    if (col) {
+                        colors.set(col, vOffset * 3);
+                    } else {
+                        for (let k = 0; k < count * 3; k++) colors[vOffset * 3 + k] = 1.0;
+                    }
+                }
+
+                if (g.index) {
+                    const idx = g.index.array;
+                    for (let j = 0; j < idx.length; j++) {
+                        indices[iOffset + j] = idx[j] + vOffset;
+                    }
+                    iOffset += idx.length;
+                } else {
+                    for (let j = 0; j < count; j++) {
+                        indices[iOffset + j] = vOffset + j;
+                    }
+                    iOffset += count;
+                }
+                vOffset += count;
+            }
+
+            const merged = new THREE.BufferGeometry();
+            merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+            merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+            if (hasColor) {
+                merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            }
+            merged.setIndex(new THREE.BufferAttribute(indices, 1));
+            return merged;
+        }
+
+        // =========================================================================
+        // 2. PROCEDURAL CANVAS TEXTURES (CACTUS SKIN, AGAVE, BARK, SAND)
+        // =========================================================================
+        const textureCache = {};
+
+        // Saguaro ribbed cactus skin with vertical grooves, waxy sheen, and areole spine clusters
+        function createSaguaroTextures(season) {
+            const key = 'saguaro_' + season;
+            if (textureCache[key]) return textureCache[key];
+
+            const size = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            const bumpCanvas = document.createElement('canvas');
+            bumpCanvas.width = size;
+            bumpCanvas.height = size;
+            const bctx = bumpCanvas.getContext('2d');
+
+            const baseCol = season === 'monsoon' ? [74, 118, 66]
+                : season === 'summer' ? [98, 122, 74]
+                : [82, 120, 70];
+
+            const ribs = 16;
+            const imgData = ctx.createImageData(size, size);
+            const bumpData = bctx.createImageData(size, size);
+            const d = imgData.data;
+            const bd = bumpData.data;
+
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    const u = x / size;
+                    const v = y / size;
+                    // Vertical rib ridge profile
+                    const ribWave = Math.cos(u * ribs * Math.PI * 2);
+                    const ridge = 0.5 + 0.5 * ribWave; // 1 on peak, 0 in trough
+                    const micro = fbm2D(u * 26.0, v * 26.0, 3);
+                    const shade = 0.62 + ridge * 0.44 + (micro - 0.5) * 0.14;
+
+                    const idx = (y * size + x) * 4;
+                    d[idx] = Math.min(255, Math.max(0, baseCol[0] * shade));
+                    d[idx + 1] = Math.min(255, Math.max(0, baseCol[1] * shade));
+                    d[idx + 2] = Math.min(255, Math.max(0, baseCol[2] * shade));
+                    d[idx + 3] = 255;
+
+                    const bv = Math.floor(Math.min(255, Math.max(0, (ridge * 0.8 + micro * 0.2) * 255)));
+                    bd[idx] = bv;
+                    bd[idx + 1] = bv;
+                    bd[idx + 2] = bv;
+                    bd[idx + 3] = 255;
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+            bctx.putImageData(bumpData, 0, 0);
+
+            // Draw pale areoles and delicate radiating spines along the peak of each rib
+            for (let r = 0; r < ribs; r++) {
+                const cx = (r / ribs) * size;
+                for (let y = 12; y < size; y += 22) {
+                    // Woolly tan areole dot
+                    ctx.fillStyle = 'rgba(218, 205, 178, 0.9)';
+                    ctx.beginPath();
+                    ctx.arc(cx, y, 2.1, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    bctx.fillStyle = '#ffffff';
+                    bctx.beginPath();
+                    bctx.arc(cx, y, 2.3, 0, Math.PI * 2);
+                    bctx.fill();
+
+                    // Tiny radiating spines
+                    ctx.strokeStyle = 'rgba(235, 228, 205, 0.55)';
+                    ctx.lineWidth = 0.9;
+                    for (let s = 0; s < 5; s++) {
+                        const a = (s / 5) * Math.PI * 2 + (y * 0.1);
+                        ctx.beginPath();
+                        ctx.moveTo(cx, y);
+                        ctx.lineTo(cx + Math.cos(a) * 6.5, y + Math.sin(a) * 6.5);
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            const map = new THREE.CanvasTexture(canvas);
+            map.wrapS = THREE.RepeatWrapping;
+            map.wrapT = THREE.RepeatWrapping;
+            map.encoding = THREE.sRGBEncoding;
+
+            const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+            bumpMap.wrapS = THREE.RepeatWrapping;
+            bumpMap.wrapT = THREE.RepeatWrapping;
+
+            const res = { map, bumpMap };
+            textureCache[key] = res;
+            return res;
+        }
+
+        // Prickly Pear pad texture: fleshy green with glochid dot grid & subtle reddish sun-blush
+        function createPricklyPearTexture(season) {
+            const key = 'pear_' + season;
+            if (textureCache[key]) return textureCache[key];
+
+            const size = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            const grad = ctx.createRadialGradient(size * 0.5, size * 0.5, 20, size * 0.5, size * 0.5, size * 0.55);
+            if (season === 'summer') {
+                grad.addColorStop(0, '#6a914c');
+                grad.addColorStop(0.75, '#597d40');
+                grad.addColorStop(1, '#7a5a44');
+            } else {
+                grad.addColorStop(0, '#5a8f49');
+                grad.addColorStop(0.8, '#46783a');
+                grad.addColorStop(1, '#5d6b38');
+            }
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, size, size);
+
+            // Subtle waxy mottling
+            const rng = new SeededRandom(442);
+            for (let i = 0; i < 400; i++) {
+                ctx.fillStyle = rng.next() > 0.5 ? 'rgba(130, 175, 110, 0.08)' : 'rgba(40, 68, 30, 0.08)';
+                ctx.beginPath();
+                ctx.arc(rng.range(0, size), rng.range(0, size), rng.range(6, 26), 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Diagonal grid of areoles & spines
+            const spacing = 46;
+            for (let row = 0; row < size / spacing + 1; row++) {
+                for (let col = 0; col < size / spacing + 1; col++) {
+                    const x = col * spacing + (row % 2) * (spacing * 0.5);
+                    const y = row * spacing;
+                    ctx.fillStyle = 'rgba(185, 145, 95, 0.85)';
+                    ctx.beginPath();
+                    ctx.arc(x, y, 2.8, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(240, 230, 195, 0.6)';
+                    ctx.lineWidth = 1.0;
+                    for (let k = 0; k < 3; k++) {
+                        const a = -Math.PI * 0.75 + k * 0.55;
+                        ctx.beginPath();
+                        ctx.moveTo(x, y);
+                        ctx.lineTo(x + Math.cos(a) * 10, y + Math.sin(a) * 10);
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.encoding = THREE.sRGBEncoding;
+            textureCache[key] = tex;
+            return tex;
+        }
+
+        // Blue Agave powdery glaucous leaf texture
+        function createAgaveTexture(season) {
+            const key = 'agave_' + season;
+            if (textureCache[key]) return textureCache[key];
+
+            const w = 256, h = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+
+            const grad = ctx.createLinearGradient(0, h, 0, 0);
+            if (season === 'monsoon') {
+                grad.addColorStop(0, '#345e5c');
+                grad.addColorStop(0.55, '#548c8a');
+                grad.addColorStop(0.92, '#73aba8');
+                grad.addColorStop(1, '#3b2418'); // Dark terminal spine tip
+            } else {
+                grad.addColorStop(0, '#3f6466');
+                grad.addColorStop(0.5, '#629396');
+                grad.addColorStop(0.91, '#84b3b5');
+                grad.addColorStop(1, '#3b2418');
+            }
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Subtle pale vertical fibrous streaks
+            const rng = new SeededRandom(909);
+            for (let i = 0; i < 65; i++) {
+                const x = rng.range(0, w);
+                ctx.strokeStyle = `rgba(210, 235, 235, ${rng.range(0.03, 0.09)})`;
+                ctx.lineWidth = rng.range(1, 3.5);
+                ctx.beginPath();
+                ctx.moveTo(x, h);
+                ctx.lineTo(x + rng.range(-6, 6), 0);
+                ctx.stroke();
+            }
+
+            // Darker reddish-brown serrated leaf margins
+            ctx.fillStyle = 'rgba(72, 46, 32, 0.55)';
+            ctx.fillRect(0, 0, 6, h);
+            ctx.fillRect(w - 6, 0, 6, h);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.encoding = THREE.sRGBEncoding;
+            textureCache[key] = tex;
+            return tex;
+        }
+
+        // Joshua Tree shaggy fibrous bark texture
+        function createJoshuaBarkTexture() {
+            if (textureCache.joshuaBark) return textureCache.joshuaBark;
+
+            const size = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            const bumpCanvas = document.createElement('canvas');
+            bumpCanvas.width = size;
+            bumpCanvas.height = size;
+            const bctx = bumpCanvas.getContext('2d');
+
+            const imgData = ctx.createImageData(size, size);
+            const bumpData = bctx.createImageData(size, size);
+            const d = imgData.data;
+            const bd = bumpData.data;
+
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    const nx = x / size;
+                    const ny = y / size;
+                    const shaggy = fbm2D(nx * 24.0, ny * 6.5, 4);
+                    const cracks = valueNoise2D(nx * 14.0, ny * 28.0);
+                    const h = shaggy * 0.72 + cracks * 0.28;
+
+                    const idx = (y * size + x) * 4;
+                    d[idx] = Math.floor(62 + h * 78);
+                    d[idx + 1] = Math.floor(52 + h * 68);
+                    d[idx + 2] = Math.floor(40 + h * 54);
+                    d[idx + 3] = 255;
+
+                    const bv = Math.floor(h * 255);
+                    bd[idx] = bv;
+                    bd[idx + 1] = bv;
+                    bd[idx + 2] = bv;
+                    bd[idx + 3] = 255;
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+            bctx.putImageData(bumpData, 0, 0);
+
+            const map = new THREE.CanvasTexture(canvas);
+            map.wrapS = THREE.RepeatWrapping;
+            map.wrapT = THREE.RepeatWrapping;
+            map.encoding = THREE.sRGBEncoding;
+
+            const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+            bumpMap.wrapS = THREE.RepeatWrapping;
+            bumpMap.wrapT = THREE.RepeatWrapping;
+
+            textureCache.joshuaBark = { map, bumpMap };
+            return textureCache.joshuaBark;
+        }
+
+        // Desert sand & wind-rippled gravel ground texture
+        function createDesertGroundTexture() {
+            if (textureCache.sand) return textureCache.sand;
+
+            const size = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const imgData = ctx.createImageData(size, size);
+            const d = imgData.data;
+
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    const u = x / size;
+                    const v = y / size;
+                    const ripple = 0.5 + 0.5 * Math.sin(u * Math.PI * 16 + fbm2D(u * 6, v * 6, 3) * 4.0);
+                    const grain = valueNoise2D(x * 0.42, y * 0.42);
+                    const val = ripple * 0.35 + grain * 0.65;
+
+                    const idx = (y * size + x) * 4;
+                    d[idx] = Math.floor(195 + val * 55);
+                    d[idx + 1] = Math.floor(182 + val * 52);
+                    d[idx + 2] = Math.floor(165 + val * 48);
+                    d[idx + 3] = 255;
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(22, 22);
+            tex.encoding = THREE.sRGBEncoding;
+            textureCache.sand = tex;
+            return tex;
+        }
+
+        // =========================================================================
+        // 3. PROCEDURAL DESERT PLANT GENERATORS
+        // =========================================================================
+
+        // Build a pleated/ribbed tube with rounded dome cap (used for Saguaro trunk & arms)
+        function buildRibbedTubeGeometry(points, radii, radialSegs, ribCount, ribDepth, capTop = true) {
+            // Append rounded dome rings at the tip if capTop is true
+            const allPts = points.slice();
+            const allRads = radii.slice();
+            if (capTop && points.length >= 2) {
+                const last = points[points.length - 1];
+                const prev = points[points.length - 2];
+                const tipDir = new THREE.Vector3().subVectors(last, prev).normalize();
+                const tipR = radii[radii.length - 1];
+                const domeSteps = 4;
+                for (let d = 1; d <= domeSteps; d++) {
+                    const angle = (d / domeSteps) * (Math.PI * 0.5);
+                    const p = last.clone().addScaledVector(tipDir, Math.sin(angle) * tipR * 0.88);
+                    const r = Math.max(0.015, Math.cos(angle) * tipR);
+                    allPts.push(p);
+                    allRads.push(r);
+                }
+            }
+
+            const rings = allPts.length;
+            const vertCount = rings * (radialSegs + 1);
+            const positions = new Float32Array(vertCount * 3);
+            const normals = new Float32Array(vertCount * 3);
+            const uvs = new Float32Array(vertCount * 2);
+            const indices = [];
+
+            let prevNormal = new THREE.Vector3(1, 0, 0);
+            const tangent = new THREE.Vector3();
+            const normal = new THREE.Vector3();
+            const binormal = new THREE.Vector3();
+            let distAccum = 0;
+
+            for (let i = 0; i < rings; i++) {
+                const p = allPts[i];
+                if (i === 0) tangent.subVectors(allPts[1], allPts[0]).normalize();
+                else if (i === rings - 1) tangent.subVectors(allPts[i], allPts[i - 1]).normalize();
+                else tangent.subVectors(allPts[i + 1], allPts[i - 1]).normalize();
+
+                if (i > 0) distAccum += allPts[i].distanceTo(allPts[i - 1]);
+
+                if (i === 0) {
+                    const up = Math.abs(tangent.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+                    normal.crossVectors(up, tangent).normalize();
+                } else {
+                    normal.copy(prevNormal).addScaledVector(tangent, -prevNormal.dot(tangent));
+                    if (normal.lengthSq() < 1e-6) normal.set(1, 0, 0);
+                    normal.normalize();
+                }
+                prevNormal.copy(normal);
+                binormal.crossVectors(tangent, normal).normalize();
+
+                const baseR = allRads[i];
+                // Smoothly fade pleats on the very top dome
+                const domeFade = capTop && i >= points.length ? Math.max(0, 1 - (i - points.length + 1) / 4) : 1.0;
+
+                for (let j = 0; j <= radialSegs; j++) {
+                    const u = j / radialSegs;
+                    const theta = u * Math.PI * 2;
+                    const cosT = Math.cos(theta);
+                    const sinT = Math.sin(theta);
+
+                    const ribMod = 1.0 + Math.cos(theta * ribCount) * ribDepth * domeFade;
+                    const r = baseR * ribMod;
+
+                    const nx = normal.x * cosT + binormal.x * sinT;
+                    const ny = normal.y * cosT + binormal.y * sinT;
+                    const nz = normal.z * cosT + binormal.z * sinT;
+
+                    const vIdx = i * (radialSegs + 1) + j;
+                    positions[vIdx * 3] = p.x + nx * r;
+                    positions[vIdx * 3 + 1] = p.y + ny * r;
+                    positions[vIdx * 3 + 2] = p.z + nz * r;
+
+                    normals[vIdx * 3] = nx;
+                    normals[vIdx * 3 + 1] = ny;
+                    normals[vIdx * 3 + 2] = nz;
+
+                    uvs[vIdx * 2] = u;
+                    uvs[vIdx * 2 + 1] = distAccum * 0.45;
+                }
+            }
+
+            for (let i = 0; i < rings - 1; i++) {
+                for (let j = 0; j < radialSegs; j++) {
+                    const a = i * (radialSegs + 1) + j;
+                    const b = (i + 1) * (radialSegs + 1) + j;
+                    const c = (i + 1) * (radialSegs + 1) + (j + 1);
+                    const d = i * (radialSegs + 1) + (j + 1);
+                    indices.push(a, b, d);
+                    indices.push(b, c, d);
+                }
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+            geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+            geo.setIndex(indices);
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        // -------------------------------------------------------------------------
+        // SPECIES 1: SAGUARO CACTUS (Carnegiea gigantea)
+        // -------------------------------------------------------------------------
+        function generateSaguaro(seed, season, densityMul) {
+            const rng = new SeededRandom(seed);
+            const parts = [];
+            const blooms = [];
+
+            const height = rng.range(4.8, 7.6);
+            const baseR = rng.range(0.32, 0.42);
+            const segs = 14;
+            const trunkPts = [];
+            const trunkRads = [];
+            const leanX = rng.range(-0.04, 0.04);
+            const leanZ = rng.range(-0.04, 0.04);
+
+            for (let i = 0; i <= segs; i++) {
+                const t = i / segs;
+                const y = t * height - 0.25;
+                trunkPts.push(new THREE.Vector3(
+                    leanX * y + Math.sin(t * 2.4) * 0.08,
+                    y,
+                    leanZ * y + Math.cos(t * 2.1) * 0.08
+                ));
+                // Slightly narrower at ground, swelling in the middle, gently tapering at top
+                const swell = 0.88 + Math.sin(t * Math.PI * 0.78 + 0.2) * 0.18;
+                trunkRads.push(baseR * swell);
+            }
+
+            parts.push(buildRibbedTubeGeometry(trunkPts, trunkRads, 32, 16, 0.085, true));
+
+            // Crown blossoms on main stem in Spring Bloom
+            const topPt = trunkPts[segs].clone().add(new THREE.Vector3(0, trunkRads[segs] * 0.75, 0));
+            if (season === 'bloom' && rng.next() < 0.85 * densityMul) {
+                const flowerCount = rng.int(4, 7);
+                for (let f = 0; f < flowerCount; f++) {
+                    const a = (f / flowerCount) * Math.PI * 2 + rng.range(-0.2, 0.2);
+                    blooms.push({
+                        pos: topPt.clone().add(new THREE.Vector3(Math.cos(a) * baseR * 0.55, rng.range(-0.05, 0.08), Math.sin(a) * baseR * 0.55)),
+                        scale: rng.range(0.15, 0.22),
+                        color: '#fff6d6'
+                    });
+                }
+            }
+
+            // Classic curved Saguaro arms (1 to 5 arms)
+            const armCount = rng.int(2, 5);
+            const baseAz = rng.range(0, Math.PI * 2);
+
+            for (let a = 0; a < armCount; a++) {
+                const attachT = rng.range(0.32, 0.64);
+                const idx = Math.floor(attachT * segs);
+                const origin = trunkPts[idx].clone();
+                const az = baseAz + (a / armCount) * Math.PI * 2 + rng.range(-0.35, 0.35);
+                const dirX = Math.cos(az);
+                const dirZ = Math.sin(az);
+
+                const reach = rng.range(0.85, 1.45);
+                const armHeight = rng.range(1.6, 3.2);
+                const armR = baseR * rng.range(0.68, 0.82);
+
+                const armPts = [];
+                const armRads = [];
+                const armSegs = 12;
+
+                for (let s = 0; s <= armSegs; s++) {
+                    const st = s / armSegs;
+                    let px, py, pz;
+                    if (st < 0.38) {
+                        // Elbow curving outward and slightly down, then sweeping up
+                        const et = st / 0.38;
+                        const curveOut = Math.sin(et * Math.PI * 0.5) * reach;
+                        const dip = -Math.sin(et * Math.PI) * 0.14 + (et * et) * 0.45;
+                        px = origin.x + dirX * (baseR * 0.4 + curveOut);
+                        py = origin.y + dip;
+                        pz = origin.z + dirZ * (baseR * 0.4 + curveOut);
+                    } else {
+                        // Rising vertically upward
+                        const ut = (st - 0.38) / 0.62;
+                        px = origin.x + dirX * (baseR * 0.4 + reach + Math.sin(ut * 2.0) * 0.08);
+                        py = origin.y + 0.45 + ut * armHeight;
+                        pz = origin.z + dirZ * (baseR * 0.4 + reach + Math.cos(ut * 2.0) * 0.08);
+                    }
+                    armPts.push(new THREE.Vector3(px, py, pz));
+                    // Pinch neatly where the arm joins the trunk
+                    const rScale = st === 0 ? 0.58 : (st < 0.25 ? 0.72 + st : 1.0 - (st - 0.25) * 0.12);
+                    armRads.push(armR * rScale);
+                }
+
+                parts.push(buildRibbedTubeGeometry(armPts, armRads, 24, 12, 0.08, true));
+
+                // Arm tip blossoms
+                if (season === 'bloom' && rng.next() < 0.75 * densityMul) {
+                    const armTip = armPts[armSegs].clone().add(new THREE.Vector3(0, armR * 0.7, 0));
+                    for (let f = 0; f < 4; f++) {
+                        const fa = (f / 4) * Math.PI * 2 + rng.range(-0.2, 0.2);
+                        blooms.push({
+                            pos: armTip.clone().add(new THREE.Vector3(Math.cos(fa) * armR * 0.48, 0, Math.sin(fa) * armR * 0.48)),
+                            scale: rng.range(0.13, 0.19),
+                            color: '#fff6d6'
+                        });
+                    }
+                }
+            }
+
+            return { geometry: mergeBufferGeometries(parts), blooms };
+        }
+
+        // -------------------------------------------------------------------------
+        // SPECIES 2: BLUE AGAVE ROSETTE (Agave tequilana / parryi)
+        // -------------------------------------------------------------------------
+        function createAgaveLeafGeometry(length, width, thickness, archAngle, curl) {
+            const segsL = 10;
+            const segsW = 4;
+            const verts = [];
+            const uvs = [];
+            const indices = [];
+
+            for (let i = 0; i <= segsL; i++) {
+                const t = i / segsL;
+                // Sword-like leaf profile: widens near lower-middle, tapers to a sharp spine tip
+                const wProfile = Math.sin(Math.pow(t, 0.65) * Math.PI) * width;
+                const thickProfile = (1 - t * 0.85) * thickness;
+
+                // Graceful outward curve
+                const dist = t * length;
+                const angle = archAngle + t * t * curl;
+                const cy = Math.cos(angle) * dist;
+                const cz = Math.sin(angle) * dist;
+
+                for (let j = 0; j <= segsW; j++) {
+                    const s = (j / segsW) * 2 - 1; // -1 to 1 across leaf width
+                    const x = s * wProfile * 0.5;
+                    // Concave upper trough + convex keel on underside
+                    const cup = (s * s - 0.5) * thickProfile * 1.4;
+                    verts.push(x, cy + cup * Math.sin(angle), cz - cup * Math.cos(angle));
+                    uvs.push(j / segsW, 1 - t);
+                }
+            }
+
+            for (let i = 0; i < segsL; i++) {
+                for (let j = 0; j < segsW; j++) {
+                    const a = i * (segsW + 1) + j;
+                    const b = (i + 1) * (segsW + 1) + j;
+                    const c = (i + 1) * (segsW + 1) + (j + 1);
+                    const d = i * (segsW + 1) + (j + 1);
+                    indices.push(a, b, d);
+                    indices.push(b, c, d);
+                }
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+            geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+            geo.setIndex(indices);
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        function generateAgave(seed) {
+            const rng = new SeededRandom(seed);
+            const leaves = [];
+            const leafCount = rng.int(34, 48);
+            const goldenAngle = 2.39996323; // 137.508 degrees Fibonacci spiral
+            const scaleMul = rng.range(0.85, 1.35);
+
+            for (let i = 0; i < leafCount; i++) {
+                const frac = i / (leafCount - 1); // 0 = center upright heart, 1 = outer splayed leaves
+                const len = (0.75 + frac * 1.05) * scaleMul * rng.range(0.92, 1.08);
+                const wid = (0.18 + frac * 0.18) * scaleMul;
+                const thick = 0.08 * scaleMul;
+                const arch = 0.08 + Math.pow(frac, 0.85) * 1.18;
+                const curl = 0.15 + frac * 0.42;
+
+                const leafGeo = createAgaveLeafGeometry(len, wid, thick, arch, curl);
+                leafGeo.rotateY(i * goldenAngle + rng.range(-0.04, 0.04));
+                leafGeo.translate(0, 0.05, 0);
+                leaves.push(leafGeo);
+            }
+
+            return { geometry: mergeBufferGeometries(leaves), blooms: [] };
+        }
+
+        // -------------------------------------------------------------------------
+        // SPECIES 3: PRICKLY PEAR CACTUS (Opuntia engelmannii)
+        // -------------------------------------------------------------------------
+        function createPadGeometry(width, height, thickness) {
+            // Sculpted obovate (teardrop-oval) flattened pad
+            const geo = new THREE.SphereGeometry(0.5, 14, 12);
+            const pos = geo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                let x = pos.getX(i);
+                let y = pos.getY(i);
+                let z = pos.getZ(i);
+                // Shift origin to bottom of pad (y from 0 to 1)
+                const yNorm = y + 0.5;
+                // Narrower at base, fuller near top (classic Opuntia pad shape)
+                const taper = 0.58 + 0.55 * Math.sin(Math.pow(yNorm, 0.72) * Math.PI);
+                x *= width * taper;
+                y = yNorm * height;
+                z *= thickness;
+                pos.setXYZ(i, x, y, z);
+            }
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        function generatePricklyPear(seed, season, densityMul) {
+            const rng = new SeededRandom(seed);
+            const pads = [];
+            const blooms = [];
+            const maxDepth = 3;
+
+            function growPad(origin, quat, w, h, depth) {
+                const padGeo = createPadGeometry(w, h, w * 0.2);
+                const mat = new THREE.Matrix4().compose(origin, quat, new THREE.Vector3(1, 1, 1));
+                padGeo.applyMatrix4(mat);
+                pads.push(padGeo);
+
+                // Spawn blossoms (yellow/magenta) or red prickly-pear fruits on outer pads
+                if (depth >= 2 && rng.next() < 0.75 * densityMul) {
+                    const count = rng.int(1, 3);
+                    for (let f = 0; f < count; f++) {
+                        const localPos = new THREE.Vector3(rng.range(-w * 0.32, w * 0.32), h * 0.96, 0);
+                        localPos.applyMatrix4(mat);
+                        blooms.push({
+                            pos: localPos,
+                            scale: season === 'bloom' ? rng.range(0.11, 0.16) : rng.range(0.08, 0.12),
+                            color: season === 'bloom'
+                                ? (rng.next() > 0.3 ? '#facc15' : '#ec4899')
+                                : '#b91c1c' // Ripe red cactus pear fruit
+                        });
+                    }
+                }
+
+                if (depth >= maxDepth) return;
+
+                const childCount = depth === 0 ? rng.int(2, 3) : rng.int(1, 2);
+                for (let c = 0; c < childCount; c++) {
+                    const side = childCount === 1 ? rng.range(-0.25, 0.25) : ((c / (childCount - 1)) * 2 - 1) * 0.36;
+                    const attachLocal = new THREE.Vector3(side * w, h * rng.range(0.76, 0.92), 0);
+                    const attachWorld = attachLocal.applyMatrix4(mat);
+
+                    const childEuler = new THREE.Euler(
+                        rng.range(-0.38, 0.38),
+                        rng.range(-0.9, 0.9),
+                        -side * 1.15 + rng.range(-0.25, 0.25)
+                    );
+                    const childQuat = quat.clone().multiply(new THREE.Quaternion().setFromEuler(childEuler));
+                    growPad(attachWorld, childQuat, w * rng.range(0.82, 0.96), h * rng.range(0.82, 0.96), depth + 1);
+                }
+            }
+
+            // Build a multi-stem sprawling prickly pear bush (2-3 root bases)
+            const clusters = rng.int(2, 3);
+            for (let i = 0; i < clusters; i++) {
+                const a = (i / clusters) * Math.PI * 2 + rng.range(-0.4, 0.4);
+                const startPos = new THREE.Vector3(Math.cos(a) * 0.22, -0.08, Math.sin(a) * 0.22);
+                const startQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+                    rng.range(-0.32, 0.32),
+                    a + rng.range(-0.5, 0.5),
+                    rng.range(-0.35, 0.35)
+                ));
+                growPad(startPos, startQuat, rng.range(0.42, 0.56), rng.range(0.55, 0.72), 0);
+            }
+
+            return { geometry: mergeBufferGeometries(pads), blooms };
+        }
+
+        // -------------------------------------------------------------------------
+        // SPECIES 4: JOSHUA TREE (Yucca brevifolia)
+        // -------------------------------------------------------------------------
+        function createYuccaCrownGeometry(radius, rng) {
+            const blades = [];
+            const bladeCount = 38;
+            const cGreen = new THREE.Color('#5a7a3a');
+            const cDry = new THREE.Color('#9c8356');
+            const tmpCol = new THREE.Color();
+            const upAxis = new THREE.Vector3(0, 1, 0);
+            const rotMat = new THREE.Matrix4();
+
+            for (let i = 0; i < bladeCount; i++) {
+                // Fibonacci sphere distribution for spiky starburst
+                const y = 1 - (i / (bladeCount - 1)) * 1.55; // Top hemisphere + hanging skirt
+                const rAtY = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y)));
+                const theta = i * 2.39996323;
+                const dir = new THREE.Vector3(Math.cos(theta) * rAtY, y, Math.sin(theta) * rAtY).normalize();
+
+                const len = radius * rng.range(0.75, 1.15);
+                const cone = new THREE.ConeGeometry(radius * 0.095, len, 4, 1);
+                cone.translate(0, len * 0.5, 0);
+
+                // Orient spike along direction using Matrix4 (compatible with Three.js r128)
+                const q = new THREE.Quaternion().setFromUnitVectors(upAxis, dir);
+                rotMat.makeRotationFromQuaternion(q);
+                cone.applyMatrix4(rotMat);
+
+                // Vertex color: vibrant olive-green upper spikes, dried golden-brown lower skirt
+                const isDrySkirt = y < -0.12;
+                tmpCol.copy(isDrySkirt ? cDry : cGreen);
+                tmpCol.offsetHSL(rng.range(-0.02, 0.02), rng.range(-0.05, 0.05), rng.range(-0.06, 0.06));
+                const count = cone.attributes.position.count;
+                const cols = new Float32Array(count * 3);
+                for (let k = 0; k < count; k++) {
+                    cols[k * 3] = tmpCol.r;
+                    cols[k * 3 + 1] = tmpCol.g;
+                    cols[k * 3 + 2] = tmpCol.b;
+                }
+                cone.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+                blades.push(cone);
+            }
+            return mergeBufferGeometries(blades);
+        }
+
+        function generateJoshuaTree(seed) {
+            const rng = new SeededRandom(seed);
+            const barkParts = [];
+            const crownParts = [];
+
+            function growLimb(startPos, dir, length, radius, depth) {
+                const segs = 6;
+                const pts = [startPos.clone()];
+                const rads = [radius];
+                const cur = startPos.clone();
+                const d = dir.clone().normalize();
+                const step = length / segs;
+
+                for (let s = 1; s <= segs; s++) {
+                    const t = s / segs;
+                    d.x += rng.range(-0.2, 0.2);
+                    d.y += rng.range(-0.05, 0.18);
+                    d.z += rng.range(-0.2, 0.2);
+                    d.normalize();
+                    cur.addScaledVector(d, step);
+                    pts.push(cur.clone());
+                    rads.push(Math.max(0.08, radius * (1 - t * 0.25)));
+                }
+
+                barkParts.push(buildRibbedTubeGeometry(pts, rads, 8, 6, 0.04, false));
+                const endPos = pts[pts.length - 1];
+                const endR = rads[rads.length - 1];
+
+                if (depth >= 2 || (depth >= 1 && rng.next() < 0.28)) {
+                    // Place spiky yucca rosette at branch tip
+                    const crown = createYuccaCrownGeometry(rng.range(0.62, 0.85), rng);
+                    crown.translate(endPos.x, endPos.y, endPos.z);
+                    crownParts.push(crown);
+                    return;
+                }
+
+                // Dichotomous / trichotomous forking characteristic of Joshua Trees
+                const forks = depth === 0 ? rng.int(2, 3) : rng.int(2, 3);
+                const baseA = rng.range(0, Math.PI * 2);
+                for (let f = 0; f < forks; f++) {
+                    const az = baseA + (f / forks) * Math.PI * 2 + rng.range(-0.35, 0.35);
+                    const perp = new THREE.Vector3(Math.cos(az), 0, Math.sin(az));
+                    const nextDir = d.clone().lerp(perp, rng.range(0.45, 0.72)).normalize();
+                    nextDir.y = Math.max(0.28, nextDir.y + 0.15);
+                    nextDir.normalize();
+                    growLimb(endPos, nextDir, length * rng.range(0.68, 0.86), endR * 0.82, depth + 1);
+                }
+            }
+
+            const trunkDir = new THREE.Vector3(rng.range(-0.08, 0.08), 1, rng.range(-0.08, 0.08)).normalize();
+            growLimb(new THREE.Vector3(0, -0.25, 0), trunkDir, rng.range(2.2, 3.2), rng.range(0.26, 0.34), 0);
+
+            return {
+                barkGeometry: mergeBufferGeometries(barkParts),
+                crownGeometry: mergeBufferGeometries(crownParts),
+                blooms: []
+            };
+        }
+
+        // =========================================================================
+        // 4. THREE.JS SCENE, SKY DOME, LIGHTING & WIND SHADER
+        // =========================================================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 240);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        container.appendChild(renderer.domElement);
+
+        const windUniforms = {
+            uTime: { value: 0 },
+            uWindStrength: { value: 1.0 }
+        };
+
+        // Procedural Desert Sky Dome with sun glow & subtle stars at night
+        const skyUniforms = {
+            uTopColor: { value: new THREE.Color('#1d2e5c') },
+            uMidColor: { value: new THREE.Color('#c26148') },
+            uHorizonColor: { value: new THREE.Color('#f7be7c') },
+            uSunDir: { value: new THREE.Vector3(0.6, 0.25, -0.6).normalize() },
+            uSunColor: { value: new THREE.Color('#ffe4ad') },
+            uNightAmount: { value: 0.0 }
+        };
+
+        const skyMat = new THREE.ShaderMaterial({
+            uniforms: skyUniforms,
+            side: THREE.BackSide,
+            depthWrite: false,
+            vertexShader: `
+                varying vec3 vWorldPos;
+                void main() {
+                    vec4 wp = modelMatrix * vec4(position, 1.0);
+                    vWorldPos = wp.xyz;
+                    gl_Position = projectionMatrix * viewMatrix * wp;
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 uTopColor;
+                uniform vec3 uMidColor;
+                uniform vec3 uHorizonColor;
+                uniform vec3 uSunDir;
+                uniform vec3 uSunColor;
+                uniform float uNightAmount;
+                varying vec3 vWorldPos;
+
+                float hash(vec3 p) {
+                    p = fract(p * 0.3183099 + 0.1);
+                    p *= 17.0;
+                    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+                }
+
+                void main() {
+                    vec3 dir = normalize(vWorldPos);
+                    float h = clamp(dir.y, 0.0, 1.0);
+                    vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
+                    col = mix(col, uTopColor, smoothstep(0.22, 0.85, h));
+
+                    float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+                    col += uSunColor * pow(sunDot, 10.0) * 0.38;
+                    col += uSunColor * smoothstep(0.9965, 0.9992, sunDot) * 1.45;
+
+                    if (uNightAmount > 0.01 && h > 0.08) {
+                        vec3 cell = floor(dir * 260.0);
+                        float star = step(0.996, hash(cell)) * smoothstep(0.08, 0.35, h);
+                        col += vec3(0.9, 0.94, 1.0) * star * uNightAmount * 0.9;
+                    }
+                    gl_FragColor = vec4(col, 1.0);
+                }
+            `
+        });
+        scene.add(new THREE.Mesh(new THREE.SphereGeometry(160, 32, 20), skyMat));
+
+        const hemiLight = new THREE.HemisphereLight('#f5c9a6', '#7d4c2d', 0.68);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight('#ffd59e', 2.1);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 2;
+        sunLight.shadow.camera.far = 95;
+        const sRange = 28;
+        sunLight.shadow.camera.left = -sRange;
+        sunLight.shadow.camera.right = sRange;
+        sunLight.shadow.camera.top = sRange;
+        sunLight.shadow.camera.bottom = -sRange;
+        sunLight.shadow.bias = -0.0005;
+        scene.add(sunLight);
+
+        const fillLight = new THREE.DirectionalLight('#8bb4e8', 0.32);
+        fillLight.position.set(-22, 14, 20);
+        scene.add(fillLight);
+
+        function attachWindShader(material, amplitude) {
+            material.onBeforeCompile = (shader) => {
+                shader.uniforms.uTime = windUniforms.uTime;
+                shader.uniforms.uWindStrength = windUniforms.uWindStrength;
+                shader.vertexShader = `
+                    uniform float uTime;
+                    uniform float uWindStrength;
+                ` + shader.vertexShader;
+
+                shader.vertexShader = shader.vertexShader.replace(
+                    '#include <begin_vertex>',
+                    `
+                    #include <begin_vertex>
+                    #ifdef USE_INSTANCING
+                        vec3 instPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+                        float phase = instPos.x * 0.4 + instPos.z * 0.35;
+                        float sway = sin(uTime * 2.1 + phase) * 0.7 + sin(uTime * 4.0 + phase * 1.6) * 0.3;
+                        float factor = max(0.0, position.y) * ${amplitude.toFixed(3)} * uWindStrength;
+                        transformed.x += sway * factor;
+                        transformed.z += cos(uTime * 1.6 + phase) * factor * 0.6;
+                    #endif
+                    `
+                );
+            };
+        }
+
+        // =========================================================================
+        // 5. DESERT TERRAIN, RED-ROCK BOULDERS & DRY SCRUB
+        // =========================================================================
+        const terrainGroup = new THREE.Group();
+        scene.add(terrainGroup);
+
+        function buildDesertTerrain(season, densityMul) {
+            while (terrainGroup.children.length > 0) {
+                const c = terrainGroup.children[0];
+                terrainGroup.remove(c);
+                if (c.geometry) c.geometry.dispose();
+                if (c.material) c.material.dispose();
+            }
+
+            const size = 150;
+            const segs = 110;
+            const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+            geo.rotateX(-Math.PI / 2);
+
+            const pos = geo.attributes.position;
+            const colors = new Float32Array(pos.count * 3);
+
+            const cSand = new THREE.Color(season === 'monsoon' ? '#b88c60' : '#cfa06e');
+            const cRedRock = new THREE.Color(season === 'monsoon' ? '#8c5338' : '#a8603c');
+            const cDryWash = new THREE.Color('#d9b88c');
+            const tmp = new THREE.Color();
+
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const z = pos.getZ(i);
+                const y = getTerrainHeight(x, z);
+                pos.setY(i, y);
+
+                const n = fbm2D(x * 0.06 + 3.4, z * 0.06 + 8.1, 3);
+                if (n < 0.44) {
+                    tmp.copy(cDryWash).lerp(cSand, n / 0.44);
+                } else {
+                    tmp.copy(cSand).lerp(cRedRock, (n - 0.44) / 0.56);
+                }
+                colors[i * 3] = tmp.r;
+                colors[i * 3 + 1] = tmp.g;
+                colors[i * 3 + 2] = tmp.b;
+            }
+            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            geo.computeVertexNormals();
+
+            const groundMat = new THREE.MeshStandardMaterial({
+                map: createDesertGroundTexture(),
+                vertexColors: true,
+                roughness: 0.95,
+                metalness: 0.0
+            });
+            const ground = new THREE.Mesh(geo, groundMat);
+            ground.receiveShadow = true;
+            terrainGroup.add(ground);
+
+            // Layered red-sandstone boulders & pebbles
+            const rng = new SeededRandom(7331);
+            const rockGeo = new THREE.DodecahedronGeometry(1, 1);
+            const rPos = rockGeo.attributes.position;
+            for (let i = 0; i < rPos.count; i++) {
+                const vx = rPos.getX(i), vy = rPos.getY(i), vz = rPos.getZ(i);
+                const strata = 1.0 + 0.12 * Math.sin(vy * 9.0);
+                const n = (0.76 + 0.34 * valueNoise2D(vx * 2.3 + 2, vz * 2.3 + vy * 1.5)) * strata;
+                rPos.setXYZ(i, vx * n, vy * n * 0.62, vz * n);
+            }
+            rockGeo.computeVertexNormals();
+
+            const rockMat = new THREE.MeshStandardMaterial({
+                color: '#a86342',
+                roughness: 0.92,
+                metalness: 0.04
+            });
+            const rockCount = 34;
+            const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
+            rockInst.castShadow = true;
+            rockInst.receiveShadow = true;
+            const dummy = new THREE.Object3D();
+            const rockCol = new THREE.Color();
+
+            for (let i = 0; i < rockCount; i++) {
+                const angle = rng.range(0, Math.PI * 2);
+                const dist = rng.range(3.5, 28);
+                const rx = Math.cos(angle) * dist;
+                const rz = Math.sin(angle) * dist;
+                const ry = getTerrainHeight(rx, rz);
+                const s = rng.next() > 0.72 ? rng.range(0.85, 1.85) : rng.range(0.22, 0.65);
+
+                dummy.position.set(rx, ry - s * 0.18, rz);
+                dummy.rotation.set(rng.range(-0.2, 0.2), rng.range(0, Math.PI * 2), rng.range(-0.2, 0.2));
+                dummy.scale.set(s * rng.range(0.9, 1.5), s * rng.range(0.6, 1.05), s * rng.range(0.9, 1.4));
+                dummy.updateMatrix();
+                rockInst.setMatrixAt(i, dummy.matrix);
+
+                rockCol.set('#a86342').offsetHSL(rng.range(-0.02, 0.02), rng.range(-0.08, 0.06), rng.range(-0.1, 0.08));
+                rockInst.setColorAt(i, rockCol);
+            }
+            rockInst.instanceMatrix.needsUpdate = true;
+            if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
+            terrainGroup.add(rockInst);
+
+            // Swaying desert bunchgrass / sage scrub tufts
+            const scrubCount = Math.round(520 * densityMul);
+            const b1 = new THREE.PlaneGeometry(0.14, 0.48);
+            b1.translate(0, 0.24, 0);
+            const b2 = b1.clone();
+            b2.rotateY(Math.PI / 3);
+            const b3 = b1.clone();
+            b3.rotateY((2 * Math.PI) / 3);
+            const tuftGeo = mergeBufferGeometries([b1, b2, b3]);
+
+            const scrubMat = new THREE.MeshStandardMaterial({
+                color: '#ffffff',
+                roughness: 0.88,
+                side: THREE.DoubleSide
+            });
+            attachWindShader(scrubMat, 0.16);
+
+            const scrubInst = new THREE.InstancedMesh(tuftGeo, scrubMat, scrubCount);
+            scrubInst.receiveShadow = true;
+
+            const baseScrub = new THREE.Color(
+                season === 'monsoon' ? '#6d8242' :
+                season === 'bloom' ? '#8c9152' : '#a89258'
+            );
+            const sCol = new THREE.Color();
+
+            for (let i = 0; i < scrubCount; i++) {
+                const a = rng.range(0, Math.PI * 2);
+                const dist = Math.sqrt(rng.next()) * 27;
+                const gx = Math.cos(a) * dist;
+                const gz = Math.sin(a) * dist;
+                const gy = getTerrainHeight(gx, gz);
+                const s = rng.range(0.6, 1.35);
+
+                dummy.position.set(gx, gy - 0.03, gz);
+                dummy.rotation.set(rng.range(-0.12, 0.12), rng.range(0, Math.PI * 2), rng.range(-0.12, 0.12));
+                dummy.scale.set(s, s * rng.range(0.7, 1.3), s);
+                dummy.updateMatrix();
+                scrubInst.setMatrixAt(i, dummy.matrix);
+
+                sCol.copy(baseScrub).offsetHSL(rng.range(-0.04, 0.04), rng.range(-0.1, 0.08), rng.range(-0.1, 0.1));
+                scrubInst.setColorAt(i, sCol);
+            }
+            scrubInst.instanceMatrix.needsUpdate = true;
+            if (scrubInst.instanceColor) scrubInst.instanceColor.needsUpdate = true;
+            terrainGroup.add(scrubInst);
+        }
+
+        // =========================================================================
+        // 6. DESERT FLORA BUILDER & ATMOSPHERE PRESETS
+        // =========================================================================
+        const floraGroup = new THREE.Group();
+        scene.add(floraGroup);
+
+        const state = {
+            preset: 'mixed',
+            season: 'bloom',
+            lighting: 'sunset',
+            plantCount: 14,
+            density: 1.0,
+            windStrength: 1.0,
+            seed: Math.floor(Math.random() * 99999) + 1
+        };
+
+        function applyLightingPreset(preset) {
+            const configs = {
+                sunset: {
+                    top: '#1b2c59', mid: '#c45e43', horizon: '#f7c17c', sunCol: '#ffdfa3',
+                    sunPos: [36, 12, -26], sunInt: 2.15, hemiSky: '#f2b88a', hemiGround: '#6e3f27', hemiInt: 0.68,
+                    fogCol: '#d99a6c', fogDensity: 0.0105, exposure: 1.08, night: 0.0
+                },
+                noon: {
+                    top: '#1d6ec2', mid: '#63a9e8', horizon: '#d6e8f5', sunCol: '#fffdf2',
+                    sunPos: [14, 42, -12], sunInt: 2.2, hemiSky: '#c7e2ff', hemiGround: '#a87d52', hemiInt: 0.85,
+                    fogCol: '#d6ccb8', fogDensity: 0.0075, exposure: 1.04, night: 0.0
+                },
+                dawn: {
+                    top: '#3b4a7a', mid: '#bf8596', horizon: '#f5ccb0', sunCol: '#ffe6cf',
+                    sunPos: [-32, 11, -24], sunInt: 1.65, hemiSky: '#d9b8cc', hemiGround: '#6b4e42', hemiInt: 0.78,
+                    fogCol: '#d4b5ab', fogDensity: 0.013, exposure: 1.05, night: 0.1
+                },
+                night: {
+                    top: '#060b1c', mid: '#121e3d', horizon: '#243252', sunCol: '#a6c4ff',
+                    sunPos: [-24, 26, -28], sunInt: 0.95, hemiSky: '#3b5282', hemiGround: '#1a181c', hemiInt: 0.45,
+                    fogCol: '#172136', fogDensity: 0.0135, exposure: 1.15, night: 1.0
+                }
+            };
+            const c = configs[preset] || configs.sunset;
+            skyUniforms.uTopColor.value.set(c.top);
+            skyUniforms.uMidColor.value.set(c.mid);
+            skyUniforms.uHorizonColor.value.set(c.horizon);
+            skyUniforms.uSunColor.value.set(c.sunCol);
+            skyUniforms.uSunDir.value.set(...c.sunPos).normalize();
+            skyUniforms.uNightAmount.value = c.night;
+
+            sunLight.position.set(...c.sunPos);
+            sunLight.color.set(c.sunCol);
+            sunLight.intensity = c.sunInt;
+
+            hemiLight.color.set(c.hemiSky);
+            hemiLight.groundColor.set(c.hemiGround);
+            hemiLight.intensity = c.hemiInt;
+
+            scene.fog = new THREE.FogExp2(c.fogCol, c.fogDensity);
+            renderer.toneMappingExposure = c.exposure;
+        }
+
+        function rebuildDesertFlora() {
+            while (floraGroup.children.length > 0) {
+                const obj = floraGroup.children[0];
+                floraGroup.remove(obj);
+                obj.traverse((child) => {
+                    if (child.geometry) child.geometry.dispose();
+                    if (child.material) {
+                        if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+                        else child.material.dispose();
+                    }
+                });
+            }
+
+            const rng = new SeededRandom(state.seed);
+            const count = state.preset === 'specimen' ? 1 : state.plantCount;
+
+            // Non-overlapping desert placements
+            const placements = [];
+            if (count === 1) {
+                placements.push({ x: 0, z: 0, scale: 1.2 });
+            } else {
+                const maxRadius = 9.5 + Math.sqrt(count) * 2.5;
+                let attempts = 0;
+                while (placements.length < count && attempts < 450) {
+                    attempts++;
+                    const r = placements.length === 0 ? rng.range(0, 2.0) : Math.sqrt(rng.next()) * maxRadius;
+                    const a = rng.range(0, Math.PI * 2);
+                    const x = Math.cos(a) * r;
+                    const z = Math.sin(a) * r;
+
+                    let tooClose = false;
+                    for (const p of placements) {
+                        const dx = p.x - x;
+                        const dz = p.z - z;
+                        if (dx * dx + dz * dz < 11.5) {
+                            tooClose = true;
+                            break;
+                        }
+                    }
+                    if (!tooClose) {
+                        placements.push({ x, z, scale: rng.range(0.82, 1.22) });
+                    }
+                }
+            }
+
+            const buckets = {
+                saguaro: [],
+                agave: [],
+                prickly_pear: [],
+                joshuaBark: [],
+                joshuaCrown: []
+            };
+            const allBlooms = [];
+
+            const speciesPool = state.preset === 'mixed'
+                ? ['saguaro', 'agave', 'prickly_pear', 'joshua']
+                : state.preset === 'specimen'
+                ? ['saguaro']
+                : [state.preset];
+
+            for (let i = 0; i < placements.length; i++) {
+                const p = placements[i];
+                const species = state.preset === 'mixed'
+                    ? speciesPool[i % speciesPool.length]
+                    : rng.pick(speciesPool);
+
+                const groundY = getTerrainHeight(p.x, p.z);
+                const rotY = rng.range(0, Math.PI * 2);
+                const mat = new THREE.Matrix4().compose(
+                    new THREE.Vector3(p.x, groundY, p.z),
+                    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rotY, 0)),
+                    new THREE.Vector3(p.scale, p.scale, p.scale)
+                );
+
+                if (species === 'saguaro') {
+                    const data = generateSaguaro(state.seed + i * 3571, state.season, state.density);
+                    data.geometry.applyMatrix4(mat);
+                    buckets.saguaro.push(data.geometry);
+                    data.blooms.forEach(b => allBlooms.push({
+                        pos: b.pos.clone().applyMatrix4(mat),
+                        scale: b.scale * p.scale,
+                        color: b.color
+                    }));
+                } else if (species === 'agave') {
+                    const data = generateAgave(state.seed + i * 4817);
+                    data.geometry.applyMatrix4(mat);
+                    buckets.agave.push(data.geometry);
+                } else if (species === 'prickly_pear') {
+                    const data = generatePricklyPear(state.seed + i * 6133, state.season, state.density);
+                    data.geometry.applyMatrix4(mat);
+                    buckets.prickly_pear.push(data.geometry);
+                    data.blooms.forEach(b => allBlooms.push({
+                        pos: b.pos.clone().applyMatrix4(mat),
+                        scale: b.scale * p.scale,
+                        color: b.color
+                    }));
+                } else if (species === 'joshua') {
+                    const data = generateJoshuaTree(state.seed + i * 7919);
+                    data.barkGeometry.applyMatrix4(mat);
+                    data.crownGeometry.applyMatrix4(mat);
+                    buckets.joshuaBark.push(data.barkGeometry);
+                    buckets.joshuaCrown.push(data.crownGeometry);
+                }
+            }
+
+            let detailCount = 0;
+
+            // 1. Merged Saguaro Mesh
+            if (buckets.saguaro.length > 0) {
+                const tex = createSaguaroTextures(state.season);
+                const mesh = new THREE.Mesh(
+                    mergeBufferGeometries(buckets.saguaro),
+                    new THREE.MeshStandardMaterial({
+                        map: tex.map,
+                        bumpMap: tex.bumpMap,
+                        bumpScale: 0.05,
+                        roughness: 0.72,
+                        metalness: 0.02
+                    })
+                );
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                floraGroup.add(mesh);
+                detailCount += buckets.saguaro.length * 16;
+                buckets.saguaro.forEach(g => g.dispose());
+            }
+
+            // 2. Merged Blue Agave Mesh
+            if (buckets.agave.length > 0) {
+                const mesh = new THREE.Mesh(
+                    mergeBufferGeometries(buckets.agave),
+                    new THREE.MeshStandardMaterial({
+                        map: createAgaveTexture(state.season),
+                        roughness: 0.62,
+                        metalness: 0.04,
+                        side: THREE.DoubleSide
+                    })
+                );
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                floraGroup.add(mesh);
+                detailCount += buckets.agave.length * 40;
+                buckets.agave.forEach(g => g.dispose());
+            }
+
+            // 3. Merged Prickly Pear Mesh
+            if (buckets.prickly_pear.length > 0) {
+                const mesh = new THREE.Mesh(
+                    mergeBufferGeometries(buckets.prickly_pear),
+                    new THREE.MeshStandardMaterial({
+                        map: createPricklyPearTexture(state.season),
+                        roughness: 0.75,
+                        metalness: 0.02
+                    })
+                );
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                floraGroup.add(mesh);
+                detailCount += buckets.prickly_pear.length * 14;
+                buckets.prickly_pear.forEach(g => g.dispose());
+            }
+
+            // 4. Merged Joshua Tree Bark & Spiky Crowns
+            if (buckets.joshuaBark.length > 0) {
+                const bTex = createJoshuaBarkTexture();
+                const barkMesh = new THREE.Mesh(
+                    mergeBufferGeometries(buckets.joshuaBark),
+                    new THREE.MeshStandardMaterial({
+                        map: bTex.map,
+                        bumpMap: bTex.bumpMap,
+                        bumpScale: 0.08,
+                        roughness: 0.94,
+                        metalness: 0.0
+                    })
+                );
+                barkMesh.castShadow = true;
+                barkMesh.receiveShadow = true;
+                floraGroup.add(barkMesh);
+
+                const crownMesh = new THREE.Mesh(
+                    mergeBufferGeometries(buckets.joshuaCrown),
+                    new THREE.MeshStandardMaterial({
+                        vertexColors: true,
+                        roughness: 0.78,
+                        metalness: 0.02
+                    })
+                );
+                crownMesh.castShadow = true;
+                crownMesh.receiveShadow = true;
+                floraGroup.add(crownMesh);
+
+                detailCount += buckets.joshuaBark.length * 38;
+                buckets.joshuaBark.forEach(g => g.dispose());
+                buckets.joshuaCrown.forEach(g => g.dispose());
+            }
+
+            // 5. Instanced Cactus Blossoms & Prickly Pear Fruits
+            if (allBlooms.length > 0) {
+                const flowerGeo = new THREE.DodecahedronGeometry(0.65, 1);
+                const flowerMat = new THREE.MeshStandardMaterial({
+                    color: '#ffffff',
+                    roughness: 0.55,
+                    metalness: 0.0
+                });
+                const inst = new THREE.InstancedMesh(flowerGeo, flowerMat, allBlooms.length);
+                inst.castShadow = true;
+                const dummy = new THREE.Object3D();
+                const col = new THREE.Color();
+                for (let i = 0; i < allBlooms.length; i++) {
+                    const b = allBlooms[i];
+                    dummy.position.copy(b.pos);
+                    dummy.rotation.set(rng.range(0, 3), rng.range(0, 6), rng.range(0, 3));
+                    dummy.scale.set(b.scale, b.scale * 0.85, b.scale);
+                    dummy.updateMatrix();
+                    inst.setMatrixAt(i, dummy.matrix);
+                    inst.setColorAt(i, col.set(b.color));
+                }
+                inst.instanceMatrix.needsUpdate = true;
+                if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+                floraGroup.add(inst);
+                detailCount += allBlooms.length;
+            }
+
+            document.getElementById('stat-plants').textContent = `Plants: ${placements.length}`;
+            document.getElementById('stat-parts').textContent = `Details: ${detailCount.toLocaleString()}`;
+        }
+
+        // =========================================================================
+        // 7. SMOOTH ORBIT / PAN / ZOOM CAMERA CONTROLLER (MOUSE + TOUCH)
+        // =========================================================================
+        const camCtrl = {
+            target: new THREE.Vector3(0, 2.2, 0),
+            targetGoal: new THREE.Vector3(0, 2.2, 0),
+            theta: 0.72,
+            thetaGoal: 0.72,
+            phi: 1.24,
+            phiGoal: 1.24,
+            radius: 19,
+            radiusGoal: 19,
+            isDragging: false,
+            isPanning: false,
+            lastX: 0,
+            lastY: 0,
+            pinchDist: 0,
+            autoRotate: true
+        };
+
+        function resetCamera() {
+            const isHero = state.preset === 'specimen';
+            camCtrl.targetGoal.set(0, isHero ? 3.0 : 2.1, 0);
+            camCtrl.thetaGoal = 0.72;
+            camCtrl.phiGoal = 1.25;
+            camCtrl.radiusGoal = isHero ? 11.5 : 19.5;
+            camCtrl.autoRotate = true;
+        }
+
+        function updateCamera(dt) {
+            if (camCtrl.autoRotate && !camCtrl.isDragging && !camCtrl.isPanning) {
+                camCtrl.thetaGoal += dt * 0.055;
+            }
+
+            const damp = Math.min(1, dt * 8.0);
+            camCtrl.theta += (camCtrl.thetaGoal - camCtrl.theta) * damp;
+            camCtrl.phi += (camCtrl.phiGoal - camCtrl.phi) * damp;
+            camCtrl.radius += (camCtrl.radiusGoal - camCtrl.radius) * damp;
+            camCtrl.target.lerp(camCtrl.targetGoal, damp);
+
+            const sinPhi = Math.sin(camCtrl.phi);
+            const x = camCtrl.target.x + camCtrl.radius * sinPhi * Math.sin(camCtrl.theta);
+            const y = camCtrl.target.y + camCtrl.radius * Math.cos(camCtrl.phi);
+            const z = camCtrl.target.z + camCtrl.radius * sinPhi * Math.cos(camCtrl.theta);
+
+            const minCamY = getTerrainHeight(x, z) + 0.85;
+            camera.position.set(x, Math.max(minCamY, y), z);
+            camera.lookAt(camCtrl.target);
+        }
+
+        function panCamera(dx, dy) {
+            const panSpeed = camCtrl.radius * 0.0014;
+            const forward = new THREE.Vector3();
+            camera.getWorldDirection(forward);
+            forward.y = 0;
+            forward.normalize();
+            const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+            camCtrl.targetGoal.addScaledVector(right, -dx * panSpeed);
+            camCtrl.targetGoal.addScaledVector(forward, dy * panSpeed);
+            camCtrl.targetGoal.x = Math.max(-22, Math.min(22, camCtrl.targetGoal.x));
+            camCtrl.targetGoal.z = Math.max(-22, Math.min(22, camCtrl.targetGoal.z));
+        }
+
+        container.addEventListener('contextmenu', (e) => e.preventDefault());
+        container.addEventListener('mousedown', (e) => {
+            camCtrl.autoRotate = false;
+            if (e.button === 2 || e.shiftKey) camCtrl.isPanning = true;
+            else camCtrl.isDragging = true;
+            camCtrl.lastX = e.clientX;
+            camCtrl.lastY = e.clientY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!camCtrl.isDragging && !camCtrl.isPanning) return;
+            const dx = e.clientX - camCtrl.lastX;
+            const dy = e.clientY - camCtrl.lastY;
+            camCtrl.lastX = e.clientX;
+            camCtrl.lastY = e.clientY;
+            if (camCtrl.isPanning) panCamera(dx, dy);
+            else {
+                camCtrl.thetaGoal -= dx * 0.0065;
+                camCtrl.phiGoal = Math.max(0.28, Math.min(1.52, camCtrl.phiGoal - dy * 0.0055));
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            camCtrl.isDragging = false;
+            camCtrl.isPanning = false;
+        });
+
+        container.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            camCtrl.radiusGoal = Math.max(5, Math.min(48, camCtrl.radiusGoal + e.deltaY * 0.016));
+        }, { passive: false });
+
+        container.addEventListener('touchstart', (e) => {
+            camCtrl.autoRotate = false;
+            if (e.touches.length === 1) {
+                camCtrl.isDragging = true;
+                camCtrl.lastX = e.touches[0].clientX;
+                camCtrl.lastY = e.touches[0].clientY;
+            } else if (e.touches.length === 2) {
+                camCtrl.isDragging = false;
+                camCtrl.pinchDist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+            }
+        }, { passive: true });
+
+        container.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 1 && camCtrl.isDragging) {
+                const dx = e.touches[0].clientX - camCtrl.lastX;
+                const dy = e.touches[0].clientY - camCtrl.lastY;
+                camCtrl.lastX = e.touches[0].clientX;
+                camCtrl.lastY = e.touches[0].clientY;
+                camCtrl.thetaGoal -= dx * 0.007;
+                camCtrl.phiGoal = Math.max(0.28, Math.min(1.52, camCtrl.phiGoal - dy * 0.006));
+            } else if (e.touches.length === 2) {
+                const dist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                const delta = camCtrl.pinchDist - dist;
+                camCtrl.pinchDist = dist;
+                camCtrl.radiusGoal = Math.max(5, Math.min(48, camCtrl.radiusGoal + delta * 0.06));
+            }
+        }, { passive: true });
+
+        container.addEventListener('touchend', () => {
+            camCtrl.isDragging = false;
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // =========================================================================
+        // 8. UI EVENT BINDINGS
+        // =========================================================================
+        const panel = document.getElementById('control-panel');
+        const toggleBtn = document.getElementById('toggle-panel-btn');
+        let panelOpen = window.innerWidth >= 768;
+
+        function updatePanelVisibility() {
+            if (panelOpen) {
+                panel.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
+                panel.classList.add('opacity-100', 'scale-100');
+            } else {
+                panel.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
+                panel.classList.remove('opacity-100', 'scale-100');
+            }
+        }
+        updatePanelVisibility();
+
+        toggleBtn.addEventListener('click', () => {
+            panelOpen = !panelOpen;
+            updatePanelVisibility();
+        });
+
+        const presetBtns = document.querySelectorAll('.preset-btn');
+        presetBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                presetBtns.forEach(b => {
+                    b.classList.remove('bg-amber-500/20', 'border-amber-400/50', 'text-amber-200');
+                    b.classList.add('bg-white/5', 'border-white/10', 'text-stone-300');
+                });
+                btn.classList.add('bg-amber-500/20', 'border-amber-400/50', 'text-amber-200');
+                btn.classList.remove('bg-white/5', 'border-white/10', 'text-stone-300');
+
+                state.preset = btn.dataset.preset;
+                rebuildDesertFlora();
+                resetCamera();
+            });
+        });
+
+        document.getElementById('season-select').addEventListener('change', (e) => {
+            state.season = e.target.value;
+            buildDesertTerrain(state.season, state.density);
+            rebuildDesertFlora();
+        });
+
+        document.getElementById('lighting-select').addEventListener('change', (e) => {
+            state.lighting = e.target.value;
+            applyLightingPreset(state.lighting);
+        });
+
+        const sliderCount = document.getElementById('slider-count');
+        const valCount = document.getElementById('val-count');
+        sliderCount.addEventListener('input', (e) => {
+            state.plantCount = parseInt(e.target.value, 10);
+            valCount.textContent = state.plantCount;
+        });
+        sliderCount.addEventListener('change', () => {
+            if (state.preset === 'specimen') state.preset = 'mixed';
+            rebuildDesertFlora();
+        });
+
+        const sliderDensity = document.getElementById('slider-density');
+        const valDensity = document.getElementById('val-density');
+        sliderDensity.addEventListener('input', (e) => {
+            valDensity.textContent = e.target.value + '%';
+            state.density = parseInt(e.target.value, 10) / 100;
+        });
+        sliderDensity.addEventListener('change', () => {
+            buildDesertTerrain(state.season, state.density);
+            rebuildDesertFlora();
+        });
+
+        const sliderWind = document.getElementById('slider-wind');
+        const valWind = document.getElementById('val-wind');
+        sliderWind.addEventListener('input', (e) => {
+            state.windStrength = parseFloat(e.target.value);
+            windUniforms.uWindStrength.value = state.windStrength;
+            valWind.textContent = state.windStrength.toFixed(1) + 'x';
+        });
+
+        document.getElementById('btn-regenerate').addEventListener('click', () => {
+            state.seed = Math.floor(Math.random() * 999999) + 1;
+            rebuildDesertFlora();
+        });
+
+        document.getElementById('btn-reset-cam').addEventListener('click', () => {
+            resetCamera();
+        });
+
+        // =========================================================================
+        // 9. ANIMATION LOOP & WINDOW ONLOAD
+        // =========================================================================
+        const clock = new THREE.Clock();
+        let fpsFrames = 0;
+        let fpsTime = 0;
+        const fpsEl = document.getElementById('stat-fps');
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.1);
+
+            windUniforms.uTime.value += dt;
+            updateCamera(dt);
+            renderer.render(scene, camera);
+
+            fpsFrames++;
+            fpsTime += dt;
+            if (fpsTime >= 0.5) {
+                fpsEl.textContent = `${Math.round(fpsFrames / fpsTime)} FPS`;
+                fpsFrames = 0;
+                fpsTime = 0;
+            }
+        }
+
+        window.onload = function() {
+            try {
+                applyLightingPreset(state.lighting);
+                buildDesertTerrain(state.season, state.density);
+                rebuildDesertFlora();
+                resetCamera();
+
+                const loader = document.getElementById('loading-overlay');
+                if (loader) {
+                    loader.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => loader.remove(), 550);
+                }
+
+                animate();
+            } catch (err) {
+                console.error('Initialization error:', err);
+            }
+        };
+    })();
+    </script>
+</body>
+</html>

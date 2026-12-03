@@ -1355,47 +1355,68 @@
       };
     }
 
-    /* ---- TYPE E: GATLING SPORE TURRET (Rapid Kinetic Tracers) ---- */
+    /* ---- TYPE E: OG GATLING SPORE TURRET (6-Barrel Chrome Cluster + Ammo Box + Chest/Muzzle Lights) ---- */
     else if (typeId === 'spore') {
-      const oliveM = mat('metal', 1, 1, 0x556b2f);
+      const oliveM = new T.MeshStandardMaterial({ color: 0x556b2f, metalness: 0.5, roughness: 0.45 });
+      const chromeM = new T.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.95, roughness: 0.08 });
       const tracerM = new T.MeshBasicMaterial({ color: 0xfacc15 });
-      let turret, barrelCluster, flashMesh, flashTimer = 0;
+      let turret, barrelCluster, flashMesh, muzzleLight, flashTimer = 0;
 
       tower.buildVisuals = () => {
         while (dyn.children.length) dyn.remove(dyn.children[0]);
         buildOctagonBase(tower.level, oliveM);
-        turret = new T.Group(); turret.position.y = 0.72; dyn.add(turret);
-        addMesh(new T.BoxGeometry(0.95, 0.55, 1.15), oliveM, 0, 0.35, 0, turret);
-        barrelCluster = new T.Group(); barrelCluster.position.set(0, 0.35, 0.65); turret.add(barrelCluster);
-        const count = tower.level === 3 ? 6 : (tower.level === 2 ? 4 : 3);
-        for (let i = 0; i < count; i++) {
-          const a = (i / count) * Math.PI * 2;
-          const b = addMesh(new T.CylinderGeometry(0.055, 0.055, 1.35, 8), mDark, Math.cos(a) * 0.16, Math.sin(a) * 0.16, 0.5, barrelCluster);
+        // Pedestal + angled shield plate + OG chest light
+        addMesh(new T.CylinderGeometry(0.42, 0.55, 0.85, 6), mSteel, 0, 0.9, 0);
+        const shield = addMesh(new T.BoxGeometry(0.75, 0.58, 0.14), oliveM, 0, 1.12, 0.36);
+        shield.rotation.x = -0.15;
+        addMesh(new T.SphereGeometry(0.14, 8, 8), tracerM, 0.24, 1.15, 0.44);
+        const chestLight = new T.PointLight(0x84cc16, 1.1, 4.5);
+        chestLight.position.set(0.24, 1.15, 0.52); dyn.add(chestLight);
+
+        turret = new T.Group(); turret.position.y = 1.65; dyn.add(turret);
+        addMesh(new T.BoxGeometry(0.68, 0.58, 1.05), mDark, 0, 0, 0, turret);
+        // Side ammunition feed box (OG olive camo)
+        addMesh(new T.BoxGeometry(0.36, 0.48, 0.44), oliveM, -0.46, -0.06, -0.08, turret);
+        if (tower.level >= 2) addMesh(new T.BoxGeometry(0.36, 0.48, 0.44), oliveM, 0.46, -0.06, -0.08, turret);
+
+        // Spinning 6-barrel chrome gatling cluster + aligning discs
+        barrelCluster = new T.Group(); barrelCluster.position.set(0, 0, 0.52); turret.add(barrelCluster);
+        const bLen = 1.15 + tower.level * 0.12;
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const b = addMesh(new T.CylinderGeometry(0.032, 0.032, bLen, 6), chromeM, Math.cos(a) * 0.12, Math.sin(a) * 0.12, bLen * 0.5, barrelCluster);
           b.rotation.x = Math.PI / 2;
         }
+        [0.12, bLen * 0.55, bLen - 0.1].forEach(dz => {
+          const disc = addMesh(new T.CylinderGeometry(0.16, 0.16, 0.05, 10), mDark, 0, 0, dz, barrelCluster);
+          disc.rotation.x = Math.PI / 2;
+        });
+
         flashMesh = new T.Mesh(new T.SphereGeometry(0.24, 8, 8), tracerM);
-        flashMesh.position.set(0, 0.35, 1.9); flashMesh.visible = false; turret.add(flashMesh);
+        flashMesh.position.set(0, 0, 0.55 + bLen); flashMesh.visible = false; turret.add(flashMesh);
+        muzzleLight = new T.PointLight(0xfacc15, 0, 4.5);
+        muzzleLight.position.set(0, 0, 0.65 + bLen); turret.add(muzzleLight);
       };
 
       tower.update = (dt, enemies) => {
         if (tower.empTimer > 0) { tower.empTimer -= dt; return; }
         const tgt = findTarget(tower, enemies);
-        if (tgt) {
-          tower.tYaw = Math.atan2(tgt.group.position.x - g.position.x, tgt.group.position.z - g.position.z);
-        }
+        if (tgt) tower.tYaw = Math.atan2(tgt.group.position.x - g.position.x, tgt.group.position.z - g.position.z);
         const dy = Math.atan2(Math.sin(tower.tYaw - tower.yaw), Math.cos(tower.tYaw - tower.yaw));
         tower.yaw += Math.max(-9 * dt, Math.min(9 * dt, dy));
         turret.rotation.y = tower.yaw;
 
-        if (flashTimer > 0) { flashTimer -= dt; if (flashTimer <= 0) flashMesh.visible = false; }
-
+        if (flashTimer > 0) {
+          flashTimer -= dt;
+          if (flashTimer <= 0) { flashMesh.visible = false; muzzleLight.intensity = 0; }
+        }
         tower.cooldown -= dt * (tower.hasteMult || 1);
         if (tgt && Math.abs(dy) < 0.35) {
-          barrelCluster.rotation.z += dt * 18;
+          barrelCluster.rotation.z += dt * 22;
           if (tower.cooldown <= 0) {
             tower.cooldown = def.cooldown[tower.level - 1];
-            flashMesh.visible = true; flashTimer = 0.05;
-            const muzzle = new T.Vector3(0, 0.35, 1.85);
+            flashMesh.visible = true; muzzleLight.intensity = 2.4; flashTimer = 0.055;
+            const muzzle = new T.Vector3(0, 0, 1.75);
             turret.localToWorld(muzzle);
             spawnTracer(muzzle, tgt.group.position.clone().add(new T.Vector3(0, 0.4, 0)), 0xfacc15);
             damageEnemy(tgt, def.damage[tower.level - 1], tower);
@@ -1405,43 +1426,53 @@
       };
     }
 
-    /* ---- TYPE F: RAILGUN LASER (High-Velocity Cyan Bolt) ---- */
+    /* ---- TYPE F: OG RAILGUN LASER (Hydraulic Column + Dual Rails + Glowing Accelerator Coils) ---- */
     else if (typeId === 'laser') {
+      const chromeM = new T.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.95, roughness: 0.06 });
+      const slateM = new T.MeshStandardMaterial({ color: 0x4b5563, metalness: 0.8, roughness: 0.25 });
       const cyanM = new T.MeshBasicMaterial({ color: 0x06b6d4 });
-      let turret, recoil = 0;
+      let turret, muzzleLight, flashTimer = 0, recoil = 0;
 
       tower.buildVisuals = () => {
         while (dyn.children.length) dyn.remove(dyn.children[0]);
         buildOctagonBase(tower.level, cyanM);
-        addMesh(new T.CylinderGeometry(0.24, 0.32, 0.9, 8), mSteel, 0, 0.95, 0);
-        turret = new T.Group(); turret.position.y = 1.45; dyn.add(turret);
-        addMesh(new T.BoxGeometry(0.85, 0.48, 1.2), mDark, 0, 0, 0, turret);
+        // Hydraulic chrome lift column + tactical targeting lens & chest light
+        addMesh(new T.CylinderGeometry(0.22, 0.28, 1.15, 10), chromeM, 0, 1.05, 0);
+        addMesh(new T.SphereGeometry(0.16, 10, 8), cyanM, 0, 1.08, 0.26);
+        const chestLight = new T.PointLight(0x06b6d4, 1.3, 5);
+        chestLight.position.set(0, 1.08, 0.36); dyn.add(chestLight);
+
+        turret = new T.Group(); turret.position.y = 1.72; dyn.add(turret);
+        addMesh(new T.BoxGeometry(0.95, 0.62, 1.25), slateM, 0, 0, 0, turret);
+        // Heavy dual-railgun barrels
         [-0.14, 0.14].forEach(rx => {
-          addMesh(new T.BoxGeometry(0.08, 0.14, 1.75), mSteel, rx, 0.04, 0.85, turret);
+          addMesh(new T.BoxGeometry(0.08, 0.14, 1.85), mDark, rx, 0.02, 0.95, turret);
         });
-        for (let i = 0; i < tower.level + 1; i++) {
-          const coil = addMesh(new T.TorusGeometry(0.22, 0.04, 6, 12), cyanM, 0, 0.04, 0.45 + i * 0.36, turret);
+        // Glowing cyan accelerator torus coils wrapped around rails
+        for (let i = 0; i < tower.level + 2; i++) {
+          addMesh(new T.TorusGeometry(0.22, 0.042, 6, 14), cyanM, 0, 0.02, 0.45 + i * 0.34, turret);
         }
+        muzzleLight = new T.PointLight(0x38bdf8, 0, 5);
+        muzzleLight.position.set(0, 0.02, 1.9); turret.add(muzzleLight);
       };
 
       tower.update = (dt, enemies) => {
         if (tower.empTimer > 0) { tower.empTimer -= dt; return; }
         recoil = Math.max(0, recoil - dt * 5);
+        if (flashTimer > 0) { flashTimer -= dt; if (flashTimer <= 0) muzzleLight.intensity = 0; }
         const tgt = findTarget(tower, enemies);
-        if (tgt) {
-          tower.tYaw = Math.atan2(tgt.group.position.x - g.position.x, tgt.group.position.z - g.position.z);
-        }
+        if (tgt) tower.tYaw = Math.atan2(tgt.group.position.x - g.position.x, tgt.group.position.z - g.position.z);
         const dy = Math.atan2(Math.sin(tower.tYaw - tower.yaw), Math.cos(tower.tYaw - tower.yaw));
         tower.yaw += Math.max(-7 * dt, Math.min(7 * dt, dy));
         turret.rotation.y = tower.yaw;
-        turret.position.z = -Math.cos(tower.yaw) * recoil * 0.16;
-        turret.position.x = -Math.sin(tower.yaw) * recoil * 0.16;
+        turret.position.z = -Math.cos(tower.yaw) * recoil * 0.18;
+        turret.position.x = -Math.sin(tower.yaw) * recoil * 0.18;
 
         tower.cooldown -= dt * (tower.hasteMult || 1);
         if (tgt && tower.cooldown <= 0 && Math.abs(dy) < 0.25) {
           tower.cooldown = def.cooldown[tower.level - 1];
-          recoil = 1;
-          const muzzle = new T.Vector3(0, 0.04, 1.75);
+          recoil = 1; muzzleLight.intensity = 3.0; flashTimer = 0.09;
+          const muzzle = new T.Vector3(0, 0.02, 1.9);
           turret.localToWorld(muzzle);
           spawnTracer(muzzle, tgt.group.position.clone().add(new T.Vector3(0, 0.45, 0)), 0x38bdf8, 0.14);
           damageEnemy(tgt, def.damage[tower.level - 1], tower);
@@ -1450,32 +1481,49 @@
       };
     }
 
-    /* ---- TYPE G: PLASMA OBELISK (Heavy Energy Beam) ---- */
+    /* ---- TYPE G: OG PLASMA OBELISK (Twin Angled Claws + Levitating Stretched Purple Obsidian Crystal) ---- */
     else if (typeId === 'plasma') {
-      const plasmaM = new T.MeshBasicMaterial({ color: 0xd946ef });
-      let crystal, ring1;
+      const clawM = new T.MeshStandardMaterial({ color: 0x3f3f46, metalness: 0.85, roughness: 0.2 });
+      const crystalM = new T.MeshStandardMaterial({ color: 0x6b21a8, emissive: 0xa855f7, emissiveIntensity: 1.6, roughness: 0.1, metalness: 0.9, flatShading: true });
+      const plasmaGlowM = new T.MeshBasicMaterial({ color: 0xd946ef });
+      let crystal, ring1, muzzleLight, flashTimer = 0;
 
       tower.buildVisuals = () => {
         while (dyn.children.length) dyn.remove(dyn.children[0]);
-        buildOctagonBase(tower.level, plasmaM);
-        for (let i = 0; i < 3; i++) {
-          const a = (i / 3) * Math.PI * 2;
-          const fin = addMesh(new T.BoxGeometry(0.18, 1.7, 0.34), mDark, Math.cos(a) * 0.58, 1.35, Math.sin(a) * 0.58);
-          fin.rotation.y = -a;
+        buildOctagonBase(tower.level, plasmaGlowM);
+        // Twin angled metallic obelisk claws
+        [-0.58, 0.58].forEach((cx, idx) => {
+          const claw = addMesh(new T.BoxGeometry(0.18, 2.2, 0.42), clawM, cx, 1.55, 0);
+          claw.rotation.z = idx === 0 ? 0.1 : -0.1;
+        });
+        if (tower.level >= 2) {
+          [-0.58, 0.58].forEach((cz, idx) => {
+            const claw = addMesh(new T.BoxGeometry(0.42, 2.0, 0.18), clawM, 0, 1.45, cz);
+            claw.rotation.x = idx === 0 ? -0.1 : 0.1;
+          });
         }
-        crystal = addMesh(new T.OctahedronGeometry(0.38 + tower.level * 0.06, 0), plasmaM, 0, 2.35, 0);
-        ring1 = addMesh(new T.TorusGeometry(0.58, 0.05, 8, 20), plasmaM, 0, 2.35, 0);
+        // Levitating stretched purple obsidian crystal
+        crystal = addMesh(new T.OctahedronGeometry(0.36 + tower.level * 0.05, 0), crystalM, 0, 1.85, 0);
+        crystal.scale.set(1.0, 1.75, 1.0);
+        ring1 = addMesh(new T.TorusGeometry(0.62, 0.045, 8, 24), plasmaGlowM, 0, 1.85, 0);
+        const chestLight = new T.PointLight(0xa855f7, 1.8, 6);
+        chestLight.position.set(0, 1.85, 0); dyn.add(chestLight);
+        muzzleLight = new T.PointLight(0xd946ef, 0, 6);
+        muzzleLight.position.set(0, 2.6, 0); dyn.add(muzzleLight);
       };
 
       tower.update = (dt, enemies) => {
         if (tower.empTimer > 0) { tower.empTimer -= dt; return; }
         crystal.rotation.y += dt * 2.4;
+        crystal.position.y = 1.85 + Math.sin(performance.now() * 0.004) * 0.14;
         ring1.rotation.x += dt * 1.8; ring1.rotation.y -= dt * 1.4;
+        if (flashTimer > 0) { flashTimer -= dt; if (flashTimer <= 0) muzzleLight.intensity = 0; }
         tower.cooldown -= dt * (tower.hasteMult || 1);
         const tgt = findTarget(tower, enemies);
         if (tgt && tower.cooldown <= 0) {
           tower.cooldown = def.cooldown[tower.level - 1];
-          const start = new T.Vector3(g.position.x, 2.35, g.position.z);
+          muzzleLight.intensity = 3.5; flashTimer = 0.12;
+          const start = new T.Vector3(g.position.x, 2.45, g.position.z);
           spawnTracer(start, tgt.group.position.clone().add(new T.Vector3(0, 0.5, 0)), 0xd946ef, 0.22);
           spawnExplosion(tgt.group.position.clone(), 1.2);
           damageEnemy(tgt, def.damage[tower.level - 1], tower);
@@ -1484,17 +1532,32 @@
       };
     }
 
-    /* ---- TYPE H: BIO-CORRODER (Acid Spray + Melt) ---- */
+    /* ---- TYPE H: OG BIO-CORRODER (Organic Mound + Bioluminescent Stem Nodes + Slime Launcher) ---- */
     else if (typeId === 'corroder') {
+      const bioDarkM = new T.MeshStandardMaterial({ color: 0x14532d, roughness: 0.88, flatShading: true });
+      const bioStemM = new T.MeshStandardMaterial({ color: 0x166534, roughness: 0.78 });
       const acidM = new T.MeshBasicMaterial({ color: 0x22c55e });
-      let dome, turret, beam;
+      let turret, beam;
 
       tower.buildVisuals = () => {
         while (dyn.children.length) dyn.remove(dyn.children[0]);
         buildOctagonBase(tower.level, acidM);
-        dome = addMesh(new T.SphereGeometry(0.58, 14, 10), acidM, 0, 1.0, 0);
-        turret = new T.Group(); turret.position.y = 1.4; dyn.add(turret);
-        addMesh(new T.CylinderGeometry(0.22, 0.34, 1.1, 10), mDark, 0, 0, 0.3, turret).rotation.x = Math.PI / 2;
+        // Organic mound & curved stem with 4 bioluminescent nodes
+        addMesh(new T.CylinderGeometry(0.85, 1.05, 0.45, 10), bioDarkM, 0, 0.72, 0);
+        const stem = addMesh(new T.CylinderGeometry(0.18, 0.25, 1.15, 8), bioStemM, 0, 1.35, 0);
+        stem.rotation.x = 0.08;
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2;
+          addMesh(new T.SphereGeometry(0.1, 6, 6), acidM, Math.cos(a) * 0.28, 1.05 + i * 0.18, Math.sin(a) * 0.28);
+        }
+        const chestLight = new T.PointLight(0x22c55e, 1.4, 5);
+        chestLight.position.set(0, 1.6, 0.2); dyn.add(chestLight);
+
+        turret = new T.Group(); turret.position.y = 1.98; dyn.add(turret);
+        addMesh(new T.SphereGeometry(0.52, 12, 10), bioStemM, 0, 0, 0, turret);
+        const tube = addMesh(new T.CylinderGeometry(0.12, 0.18, 0.95, 8), mDark, 0, 0, 0.55, turret);
+        tube.rotation.x = Math.PI / 2;
+        addMesh(new T.TorusGeometry(0.15, 0.045, 6, 12), acidM, 0, 0, 1.02, turret);
         beam = new T.Mesh(new T.CylinderGeometry(0.08, 0.22, 1, 8, 1, true), new T.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.72, side: T.DoubleSide }));
         beam.visible = false; dyn.add(beam);
       };
@@ -1508,7 +1571,7 @@
           tower.yaw += Math.max(-7 * dt, Math.min(7 * dt, dy));
           turret.rotation.y = tower.yaw;
 
-          const start = new T.Vector3(g.position.x, 1.4, g.position.z);
+          const start = new T.Vector3(g.position.x, 1.98, g.position.z);
           const end = tgt.group.position.clone().add(new T.Vector3(0, 0.45, 0));
           beam.visible = true;
           beam.position.copy(start).lerp(end, 0.5);
@@ -1525,25 +1588,34 @@
       };
     }
 
-    /* ---- TYPE I: CHRONO EMITTER (AoE Time Slow Field) ---- */
+    /* ---- TYPE I: OG CHRONO EMITTER (Chrome Base + Dual Teal Gyroscope Rings + Cyan Dodecahedron) ---- */
     else if (typeId === 'chrono') {
-      const chronoM = new T.MeshBasicMaterial({ color: 0x818cf8 });
-      let ringA, ringB, pulseDisk;
+      const chromeM = new T.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.95, roughness: 0.08 });
+      const gyroM = new T.MeshStandardMaterial({ color: 0x0891b2, metalness: 0.9, roughness: 0.15 });
+      const coreM = new T.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x22d3ee, emissiveIntensity: 1.6, roughness: 0.05, metalness: 0.95, flatShading: true });
+      let gyro, core, pulseDisk;
 
       tower.buildVisuals = () => {
         while (dyn.children.length) dyn.remove(dyn.children[0]);
-        buildOctagonBase(tower.level, chronoM);
-        addMesh(new T.CylinderGeometry(0.28, 0.42, 1.4, 8), mSteel, 0, 1.15, 0);
-        ringA = addMesh(new T.TorusGeometry(0.65, 0.05, 8, 24), chronoM, 0, 1.95, 0);
-        ringB = addMesh(new T.TorusGeometry(0.45, 0.04, 8, 20), chronoM, 0, 1.95, 0);
-        pulseDisk = new T.Mesh(new T.RingGeometry(0.85, 1.0, 36), new T.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.22, side: T.DoubleSide }));
+        buildOctagonBase(tower.level, gyroM);
+        addMesh(new T.CylinderGeometry(0.75, 0.92, 0.35, 12), chromeM, 0, 0.72, 0);
+        gyro = new T.Group(); gyro.position.y = 1.75; dyn.add(gyro);
+        const r1 = addMesh(new T.TorusGeometry(0.68, 0.06, 8, 24), gyroM, 0, 0, 0, gyro);
+        r1.rotation.y = Math.PI / 4;
+        const r2 = addMesh(new T.TorusGeometry(0.68, 0.06, 8, 24), gyroM, 0, 0, 0, gyro);
+        r2.rotation.x = Math.PI / 2;
+        core = addMesh(new T.DodecahedronGeometry(0.28 + tower.level * 0.04, 0), coreM, 0, 1.75, 0);
+        const chestLight = new T.PointLight(0x22d3ee, 1.6, 5.5);
+        chestLight.position.set(0, 1.75, 0); dyn.add(chestLight);
+
+        pulseDisk = new T.Mesh(new T.RingGeometry(0.85, 1.0, 36), new T.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.22, side: T.DoubleSide }));
         pulseDisk.rotation.x = -Math.PI / 2; pulseDisk.position.y = 0.14; dyn.add(pulseDisk);
       };
 
       tower.update = (dt, enemies) => {
         if (tower.empTimer > 0) { tower.empTimer -= dt; return; }
-        ringA.rotation.x += dt * 1.5; ringA.rotation.y += dt * 2.1;
-        ringB.rotation.y -= dt * 2.6; ringB.rotation.z += dt * 1.3;
+        gyro.rotation.x += dt * 1.4; gyro.rotation.y += dt * 2.0;
+        core.rotation.y -= dt * 2.5; core.rotation.z += dt * 1.2;
         const r = tower.range;
         pulseDisk.scale.setScalar(r * (0.85 + Math.sin(performance.now() * 0.004) * 0.12));
 
@@ -1561,27 +1633,39 @@
       };
     }
 
-    /* ---- TYPE J: POWER GENERATOR (+Gold/s & +20% Haste Aura) ---- */
+    /* ---- TYPE J: OG POWER GENERATOR (Wind Turbine Fan + Twin Tilted Blue Solar Panels) ---- */
     else if (typeId === 'generator') {
+      const chromeM = new T.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.9, roughness: 0.12 });
+      const solarM = new T.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.9, roughness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.35 });
       const goldM = new T.MeshBasicMaterial({ color: 0xfacc15 });
-      let core, rotor;
+      let turbineFan;
 
       tower.buildVisuals = () => {
         while (dyn.children.length) dyn.remove(dyn.children[0]);
         buildOctagonBase(tower.level, goldM);
-        addMesh(new T.CylinderGeometry(0.55, 0.65, 1.1, 8), mDark, 0, 1.0, 0);
-        rotor = new T.Group(); rotor.position.y = 1.75; dyn.add(rotor);
-        for (let i = 0; i < 4; i++) {
-          const a = (i / 4) * Math.PI * 2;
-          addMesh(new T.BoxGeometry(0.18, 0.25, 0.85), goldM, Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45, rotor).rotation.y = a;
+        // Tall mast pole
+        addMesh(new T.CylinderGeometry(0.11, 0.18, 2.2, 8), mDark, 0, 1.55, 0);
+        // Twin tilted solar panels underneath
+        [-0.68, 0.68].forEach((px, idx) => {
+          const panel = addMesh(new T.BoxGeometry(0.82, 0.05, 0.56), solarM, px, 1.05, 0);
+          panel.rotation.set(0.38, 0, idx === 0 ? 0.38 : -0.38);
+        });
+        // 3-blade spinning wind turbine fan at top
+        turbineFan = new T.Group(); turbineFan.position.set(0, 2.55, 0.14); dyn.add(turbineFan);
+        const hub = addMesh(new T.CylinderGeometry(0.14, 0.14, 0.24, 8), chromeM, 0, 0, 0, turbineFan);
+        hub.rotation.x = Math.PI / 2;
+        const bladeCount = 2 + tower.level;
+        for (let i = 0; i < bladeCount; i++) {
+          const piv = new T.Group(); piv.rotation.z = (i / bladeCount) * Math.PI * 2;
+          const blade = addMesh(new T.BoxGeometry(1.15, 0.1, 0.03), chromeM, 0.62, 0, 0, piv);
+          blade.rotation.x = 0.28;
+          turbineFan.add(piv);
         }
-        core = addMesh(new T.OctahedronGeometry(0.35, 0), goldM, 0, 1.85, 0);
       };
 
       tower.goldFrac = 0;
       tower.update = (dt) => {
-        rotor.rotation.y += dt * (1.8 + tower.level * 0.6);
-        core.rotation.y -= dt * 2.2;
+        turbineFan.rotation.z -= dt * (3.2 + tower.level * 1.1);
         if (state.waveActive && state.modeId !== 'sandbox') {
           tower.goldFrac += def.goldPerSec[tower.level - 1] * dt;
           if (tower.goldFrac >= 1) {
@@ -1594,19 +1678,28 @@
       };
     }
 
-    /* ---- TYPE K: SCARAB HARVESTER (Orbiting Gold Drone) ---- */
+    /* ---- TYPE K: OG SCARAB HARVESTER (Armored Depot + Orbiting Scarab Drone) ---- */
     else if (typeId === 'harvester') {
       const emM = new T.MeshBasicMaterial({ color: 0x10b981 });
+      const oliveM = new T.MeshStandardMaterial({ color: 0x3f6212, metalness: 0.5, roughness: 0.4 });
       let drone, angle = 0;
 
       tower.buildVisuals = () => {
         while (dyn.children.length) dyn.remove(dyn.children[0]);
         buildOctagonBase(tower.level, emM);
-        addMesh(new T.CylinderGeometry(0.45, 0.6, 0.85, 6), mSteel, 0, 0.9, 0);
-        addMesh(new T.SphereGeometry(0.28, 10, 8), emM, 0, 1.48, 0);
+        addMesh(new T.CylinderGeometry(0.72, 0.88, 0.85, 6), oliveM, 0, 0.92, 0);
+        addMesh(new T.CylinderGeometry(0.84, 0.86, 0.16, 6), mHazard, 0, 0.68, 0);
+        addMesh(new T.SphereGeometry(0.32, 10, 8), emM, 0, 1.48, 0);
+        const chestLight = new T.PointLight(0x10b981, 1.4, 5);
+        chestLight.position.set(0, 1.55, 0); dyn.add(chestLight);
+
         drone = new T.Group(); dyn.add(drone);
-        addMesh(new T.SphereGeometry(0.24, 10, 8), emM, 0, 0, 0, drone).scale.set(1.2, 0.6, 1.4);
-        addMesh(new T.BoxGeometry(0.7, 0.05, 0.18), mDark, 0, 0.08, 0, drone);
+        addMesh(new T.SphereGeometry(0.28, 10, 8), mDark, 0, 0, 0, drone).scale.set(1.25, 0.65, 1.45);
+        addMesh(new T.BoxGeometry(0.18, 0.12, 0.45), emM, 0, 0.08, 0, drone);
+        [-0.14, 0.14].forEach(mx => {
+          const mand = addMesh(new T.ConeGeometry(0.05, 0.24, 5), mSteel, mx, -0.02, 0.44, drone);
+          mand.rotation.x = Math.PI / 2;
+        });
       };
 
       tower.goldFrac = 0;
@@ -2109,47 +2202,121 @@
     const stdMat = (hex, rough = 0.4, metal = 0.2) => new T.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal });
     const glowMat = (hex) => new T.MeshBasicMaterial({ color: hex });
 
-    // 0. XENO ANT (Giger Xenomorph Ant: swept obsidian dome, armored thorax & gaster, 6 tripod legs, glowing acid conduits)
+    // 0. OG XENO ANT (Matches xenoant.html: smoked-obsidian Giger dome, 4 dorsal pipes, pinched petiole, 5-plate teardrop gaster, chrome teeth, alternating 6-leg tripod gait!)
+    const segCylinder = (p1, p2, r1, r2, segs = 6) => {
+      const a = new T.Vector3(...p1), b = new T.Vector3(...p2);
+      const dir = b.clone().sub(a), len = Math.max(0.001, dir.length());
+      const g = new T.CylinderGeometry(r2, r1, len, segs);
+      const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize());
+      g.applyMatrix4(new T.Matrix4().compose(a.clone().lerp(b, 0.5), q, new T.Vector3(1, 1, 1)));
+      return { geo: g };
+    };
+
+    const S = 0.52; // scale factor from xenoant.html coordinates to TD arena
+    const sp = (x, y, z) => [x * S, (y + 0.92) * S, z * S];
+
     const xenoBodyParts = [
-      // Sleek swept-back Xenomorph cranial dome
-      { geo: new T.SphereGeometry(0.16, 10, 8), pos: [0, 0.22, 0.46], scl: [0.85, 0.85, 1.35] },
-      { geo: new T.CylinderGeometry(0.11, 0.16, 0.56, 8), pos: [0, 0.34, 0.14], rot: [1.18, 0, 0], scl: [0.8, 1, 0.9] },
-      // Snout & hinged lower mandibles
-      { geo: new T.ConeGeometry(0.11, 0.26, 6), pos: [0, 0.16, 0.62], rot: [Math.PI / 2, 0, 0] },
-      { geo: new T.ConeGeometry(0.035, 0.18, 4), pos: [-0.07, 0.10, 0.66], rot: [Math.PI / 2, 0, 0.22] },
-      { geo: new T.ConeGeometry(0.035, 0.18, 4), pos: [0.07, 0.10, 0.66], rot: [Math.PI / 2, 0, -0.22] },
-      // Armored thorax & dorsal ridge
-      { geo: new T.SphereGeometry(0.17, 10, 8), pos: [0, 0.10, 0.04], scl: [0.9, 0.88, 1.35] },
-      // Ribbed/tapered Xenomorph gaster (abdomen)
-      { geo: new T.SphereGeometry(0.24, 12, 10), pos: [0, 0.18, -0.36], scl: [0.88, 0.85, 1.45] },
-      { geo: new T.ConeGeometry(0.12, 0.34, 6), pos: [0, 0.22, -0.68], rot: [-1.35, 0, 0] }
+      // A. Sleek laterally-compressed Giger Xenomorph Cranial Dome (swept far back!)
+      segCylinder(sp(0, 0.08, 1.38), sp(0, 0.30, 0.94), 0.105, 0.140, 10),
+      segCylinder(sp(0, 0.30, 0.94), sp(0, 0.48, 0.36), 0.140, 0.132, 10),
+      segCylinder(sp(0, 0.48, 0.36), sp(0, 0.56, -0.32), 0.132, 0.078, 9),
+      { geo: new T.SphereGeometry(0.11, 10, 8), pos: sp(0, 0.08, 1.38), scl: [0.82, 0.78, 1.15] },
+      { geo: new T.SphereGeometry(0.08, 8, 6), pos: sp(0, 0.56, -0.32), scl: [0.8, 0.8, 1.1] },
+      // Brow hood, snout, hinged lower mandible & ribbed neck
+      segCylinder(sp(0, 0.01, 1.16), sp(0, -0.05, 1.62), 0.10, 0.068, 8),
+      segCylinder(sp(0, -0.14, 1.12), sp(0, -0.19, 1.56), 0.075, 0.055, 7),
+      segCylinder(sp(0, -0.26, 0.76), sp(0, -0.32, 0.44), 0.078, 0.088, 7),
+      // Sleek 2-segment Ant Antennae (scape + funiculus) & tucked sub-cheek mandibles
+      ...[-1, 1].flatMap(s => [
+        segCylinder(sp(s * 0.16, 0.05, 1.20), sp(s * 0.44, 0.32, 1.62), 0.014, 0.009, 5),
+        segCylinder(sp(s * 0.44, 0.32, 1.62), sp(s * 0.68, 0.14, 2.02), 0.009, 0.005, 5),
+        segCylinder(sp(s * 0.16, -0.12, 1.24), sp(s * 0.25, -0.16, 1.48), 0.02, 0.012, 5),
+        segCylinder(sp(s * 0.25, -0.16, 1.48), sp(s * 0.13, -0.18, 1.64), 0.012, 0.005, 5)
+      ]),
+      // B. 3-Segment Ant Mesosoma (Pronotum, Mesonotum, Propodeum) + Dorsal Crest
+      { geo: new T.SphereGeometry(0.15, 10, 8), pos: sp(0, -0.26, 0.36), scl: [1.0, 0.9, 1.12] },
+      { geo: new T.SphereGeometry(0.14, 10, 8), pos: sp(0, -0.18, 0.00), scl: [0.95, 1.0, 1.1] },
+      { geo: new T.SphereGeometry(0.12, 9, 8), pos: sp(0, -0.36, -0.36), scl: [0.92, 0.88, 1.15] },
+      segCylinder(sp(0, -0.02, 0.32), sp(0, -0.18, -0.40), 0.042, 0.024, 6),
+      // 4 Iconic Xenomorph Dorsal Exhaust Pipes sweeping up & back from thorax!
+      ...[-1, 1].flatMap(s => [
+        segCylinder(sp(s * 0.11, -0.10, 0.22), sp(s * 0.28, 0.30, -0.10), 0.028, 0.020, 6),
+        segCylinder(sp(s * 0.13, -0.18, -0.08), sp(s * 0.34, 0.20, -0.44), 0.025, 0.018, 6)
+      ]),
+      // C. Pinched Dual-Node Formicidae Petiole Waist
+      { geo: new T.SphereGeometry(0.056, 7, 6), pos: sp(0, -0.42, -0.70), scl: [0.9, 1.1, 0.95] },
+      { geo: new T.SphereGeometry(0.064, 7, 6), pos: sp(0, -0.41, -0.86), scl: [0.95, 1.1, 0.95] },
+      segCylinder(sp(0, -0.44, -0.54), sp(0, -0.42, -0.98), 0.036, 0.036, 6),
+      // 5 Overlapping Telescoping Armored Tergite Plates forming the Teardrop Gaster + Spine
+      ...[0, 1, 2, 3, 4].map(i => {
+        const zc = -1.12 - i * 0.255;
+        const rScale = Math.sin((i + 1.05) / 6.1 * Math.PI);
+        const rx = (0.24 + 0.34 * rScale) * S, ry = (0.21 + 0.28 * rScale) * S;
+        const yc = -0.34 + 0.07 * rScale - i * 0.025;
+        return { geo: new T.SphereGeometry(1, 10, 8), pos: sp(0, yc, zc), scl: [rx, ry, 0.195 * S] };
+      }),
+      { geo: new T.SphereGeometry(0.09, 8, 6), pos: sp(0, -0.45, -2.24), scl: [0.9, 0.82, 1.05] },
+      segCylinder(sp(0, 0.0, -1.18), sp(0, -0.26, -2.18), 0.032, 0.014, 6)
     ];
-    // 6 sweeping articulated tripod legs
+
+    // Chrome-Silver Xenomorph Teeth & Inner Pharyngeal Jaw
+    const xenoTeethParts = [];
     for (const s of [-1, 1]) {
-      const zHips = [0.22, 0.0, -0.22];
-      const zFeet = [0.46, -0.02, -0.52];
-      for (let li = 0; li < 3; li++) {
-        xenoBodyParts.push({
-          geo: new T.CylinderGeometry(0.028, 0.02, 0.38, 5),
-          pos: [s * 0.26, 0.14, (zHips[li] + zFeet[li]) * 0.5],
-          rot: [0, 0, -s * 0.85]
-        });
-        xenoBodyParts.push({
-          geo: new T.CylinderGeometry(0.02, 0.008, 0.44, 5),
-          pos: [s * 0.44, -0.06, zFeet[li]],
-          rot: [0, 0, s * 0.28]
-        });
+      for (let i = 0; i < 4; i++) {
+        const ang = 0.22 + i * 0.36;
+        const rx = s * Math.sin(ang) * 0.105, rz = 1.40 + Math.cos(ang) * 0.18;
+        xenoTeethParts.push(segCylinder(sp(rx, -0.05, rz), sp(rx * 0.9, -0.13, rz - 0.01), 0.010, 0.002, 4));
+        xenoTeethParts.push(segCylinder(sp(rx * 0.9, -0.17, rz - 0.02), sp(rx * 0.85, -0.10, rz - 0.02), 0.009, 0.002, 4));
       }
     }
-    const xenoAcc = mergeGeos([
-      { geo: new T.BoxGeometry(0.06, 0.06, 0.42), pos: [0, 0.27, -0.22] },
-      { geo: new T.SphereGeometry(0.04, 5, 5), pos: [0, 0.14, 0.68] },
-      { geo: new T.TorusGeometry(0.19, 0.025, 5, 12), pos: [0, 0.18, -0.34] }
-    ]);
+    xenoTeethParts.push(segCylinder(sp(0, -0.11, 1.25), sp(0, -0.12, 1.66), 0.024, 0.022, 6));
+
+    // 6 Articulated 3-Segment Sweeping Insect Legs split into Alternating Tripod Groups A & B!
+    const buildTripodLegs = (isGroupB) => {
+      const parts = [];
+      const defs = [
+        { hip: [0.25, -0.46, 0.35], knee: [0.78, -0.12, 0.86], foot: [1.14, -1.28, 1.20] },  // Front
+        { hip: [0.26, -0.48, -0.02], knee: [0.96, -0.10, -0.03], foot: [1.44, -1.28, -0.04] }, // Mid
+        { hip: [0.24, -0.50, -0.36], knee: [0.84, -0.08, -0.96], foot: [1.24, -1.28, -1.36] }  // Rear
+      ];
+      for (const s of [-1, 1]) {
+        for (let li = 0; li < 3; li++) {
+          const belongsB = (li === 1) ? (s > 0) : (s < 0);
+          if (belongsB !== isGroupB) continue;
+          const d = defs[li];
+          const h = sp(s * d.hip[0], d.hip[1], d.hip[2]);
+          const k = sp(s * d.knee[0], d.knee[1], d.knee[2]);
+          const f = sp(s * d.foot[0], d.foot[1], d.foot[2]);
+          parts.push(segCylinder(h, k, 0.034, 0.024, 5)); // Femur
+          parts.push(segCylinder(k, f, 0.024, 0.008, 5)); // Tibia + Tarsus
+          parts.push({ geo: new T.SphereGeometry(0.028, 6, 5), pos: k }); // Knee joint ball
+        }
+      }
+      return mergeGeos(parts);
+    };
+
     const xenoGeo = mergeGeos(xenoBodyParts);
-    const xenoMat = stdMat(0x11151f, 0.14, 0.88); // mirror-smooth obsidian chitin
-    mkPool('xenoant', xenoGeo, xenoMat, xenoAcc, glowMat(0x4ade80), 0.30);
-    mkPool('xenoqueen', xenoGeo, stdMat(0x14221b, 0.12, 0.92), xenoAcc, glowMat(0x84cc16), 0.30);
+    const xenoTeethGeo = mergeGeos(xenoTeethParts);
+    const xenoLegsAGeo = buildTripodLegs(false);
+    const xenoLegsBGeo = buildTripodLegs(true);
+    const xenoObsidianMat = stdMat(0x0c1018, 0.11, 0.90); // Mirror-smooth smoked-obsidian chitin
+    const xenoQueenMat = stdMat(0x161224, 0.09, 0.94);
+    const xenoChromeMat = stdMat(0xdce6f0, 0.08, 0.98); // Razor-sharp chrome-silver teeth
+
+    mkPool('xenoant', xenoGeo, xenoObsidianMat, xenoTeethGeo, xenoChromeMat, 0.24);
+    mkPool('xenoqueen', xenoGeo, xenoQueenMat, xenoTeethGeo, xenoChromeMat, 0.24);
+    ['xenoant', 'xenoqueen'].forEach(k => {
+      const lm = k === 'xenoqueen' ? xenoQueenMat : xenoObsidianMat;
+      const lA = new T.InstancedMesh(xenoLegsAGeo, lm, MAX_PER_TYPE);
+      const lB = new T.InstancedMesh(xenoLegsBGeo, lm, MAX_PER_TYPE);
+      lA.instanceMatrix.setUsage(T.DynamicDrawUsage); lB.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      lA.castShadow = lB.castShadow = true;
+      lA.frustumCulled = lB.frustumCulled = false;
+      lA.count = lB.count = 0;
+      instGroup.add(lA, lB);
+      pools[k].legsA = lA;
+      pools[k].legsB = lB;
+    });
 
     // 1. OG Spider (thorax + abdomen + 8 jointed legs + glowing red eyes & hourglass)
     const spiderParts = [
@@ -2333,6 +2500,25 @@
           pool.acc.setMatrixAt(idx, dummy.matrix);
         }
 
+        // Alternating 2-group Tripod Gait for OG Xeno Ants!
+        if (pool.legsA && pool.legsB) {
+          const strideA = Math.sin(e.ph * 2.2), liftA = Math.max(0, Math.cos(e.ph * 2.2)) * 0.11 * sc;
+          const strideB = -strideA, liftB = Math.max(0, -Math.cos(e.ph * 2.2)) * 0.11 * sc;
+          const fwdX = Math.sin(e.yaw), fwdZ = Math.cos(e.yaw);
+
+          dummy.position.set(e.pos.x + fwdX * strideA * 0.12 * sc, pool.baseY * sc + liftA, e.pos.z + fwdZ * strideA * 0.12 * sc);
+          dummy.rotation.set(strideA * 0.08, e.yaw, 0);
+          dummy.scale.setScalar(sc);
+          dummy.updateMatrix();
+          pool.legsA.setMatrixAt(idx, dummy.matrix);
+
+          dummy.position.set(e.pos.x + fwdX * strideB * 0.12 * sc, pool.baseY * sc + liftB, e.pos.z + fwdZ * strideB * 0.12 * sc);
+          dummy.rotation.set(strideB * 0.08, e.yaw, 0);
+          dummy.scale.setScalar(sc);
+          dummy.updateMatrix();
+          pool.legsB.setMatrixAt(idx, dummy.matrix);
+        }
+
         // Batched HP bar (only when damaged or boss)
         if ((e.hp < e.maxHp || e.type === 'boss') && hpCount < MAX_HP_BARS) {
           const barW = 0.82 * Math.min(1.5, sc);
@@ -2363,6 +2549,10 @@
         if (pool.acc) {
           pool.acc.count = c;
           pool.acc.instanceMatrix.needsUpdate = true;
+        }
+        if (pool.legsA && pool.legsB) {
+          pool.legsA.count = c; pool.legsA.instanceMatrix.needsUpdate = true;
+          pool.legsB.count = c; pool.legsB.instanceMatrix.needsUpdate = true;
         }
       }
       hpBg.count = hpCount;
