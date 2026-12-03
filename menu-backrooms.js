@@ -373,17 +373,17 @@ function initMenuBackground() {
     menuGroup.add(fireGlow);
 
     // Dimly lit night sky colors
-    if (skyboxController && skyboxController.uniforms) {
+    if (typeof skyboxController !== 'undefined' && skyboxController && skyboxController.uniforms) {
         skyboxController.uniforms.topColor.value.setHex(0x020617);
         skyboxController.uniforms.bottomColor.value.setHex(0x0f172a);
         skyboxController.uniforms.skyCloudColor.value.setHex(0x1e293b);
     }
 
-    scene.add(menuGroup);
+    if (typeof scene !== 'undefined' && scene) scene.add(menuGroup);
 
     // Hide main board initially
-    if (ground) ground.visible = false;
-    if (baseGroup) baseGroup.visible = false;
+    if (typeof ground !== 'undefined' && ground) ground.visible = false;
+    if (typeof baseGroup !== 'undefined' && baseGroup) baseGroup.visible = false;
     if (window.floraInstancedMeshes) {
         window.floraInstancedMeshes.forEach(mesh => mesh.visible = false);
     }
@@ -1327,12 +1327,12 @@ window.initBackroomsShader = function() {
     const keys = {};
 
     trackListener(window, 'keydown', (e) => {
-        if (gameState.inMenu && !autoCamera) {
+        if ((typeof gameState === 'undefined' || gameState.inMenu) && !autoCamera) {
             keys[e.key.toLowerCase()] = true;
         }
     });
     trackListener(window, 'keyup', (e) => {
-        if (gameState.inMenu && !autoCamera) {
+        if ((typeof gameState === 'undefined' || gameState.inMenu) && !autoCamera) {
             keys[e.key.toLowerCase()] = false;
         }
     });
@@ -1346,7 +1346,7 @@ window.initBackroomsShader = function() {
     });
 
     trackListener(window, 'mousemove', (e) => {
-        if (!isDragging || autoCamera || !gameState.inMenu) return;
+        if (!isDragging || autoCamera || (typeof gameState !== 'undefined' && !gameState.inMenu)) return;
         const deltaX = e.clientX - previousMousePosition.x;
         const deltaY = e.clientY - previousMousePosition.y;
 
@@ -1538,7 +1538,7 @@ window.initBackroomsShader = function() {
         lastTime = performance.now();
 
         let isMoving = false;
-        if (!isScaredState && gameState.inMenu) {
+        if (!isScaredState && (typeof gameState === 'undefined' || gameState.inMenu)) {
             if (autoCamera) {
                 runAutoWanderAI(delta);
                 isMoving = true;
@@ -1682,7 +1682,7 @@ function clearMenuBackground() {
     const controlsPanel = document.getElementById('backrooms-menu-controls');
     if (controlsPanel) controlsPanel.style.display = 'none';
 
-    scene.remove(menuGroup);
+    if (typeof scene !== 'undefined' && scene) scene.remove(menuGroup);
     menuGroup.traverse(child => {
         if (child.isMesh || child.isPoints) {
             if (child.geometry) child.geometry.dispose();
@@ -1710,8 +1710,8 @@ function clearMenuBackground() {
     menuFlowers = [];
 
     // Show main board
-    if (ground) ground.visible = true;
-    if (baseGroup) baseGroup.visible = true;
+    if (typeof ground !== 'undefined' && ground) ground.visible = true;
+    if (typeof baseGroup !== 'undefined' && baseGroup) baseGroup.visible = true;
     if (window.floraInstancedMeshes) {
         window.floraInstancedMeshes.forEach(mesh => mesh.visible = true);
     }

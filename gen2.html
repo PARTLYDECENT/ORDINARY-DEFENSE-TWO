@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Ordinary Defense 2 — Bastion Forge (Gen 2)</title>
-<script src="https://cdn.tailwindcss.com"></script>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -198,6 +197,50 @@
 
   /* === INTRO OVERLAY (Menu Backrooms + Brick Shatter + Laser Reveal) === */
   .orbitron { font-family: 'Orbitron', sans-serif; }
+  #main-menu-container {
+    position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: center;
+    overflow: hidden; transition: opacity 0.7s ease; background: rgba(2, 6, 23, 0.85); backdrop-filter: blur(4px);
+  }
+  #main-menu-container.opacity-0 { opacity: 0; }
+  #main-menu-container.pointer-events-none { pointer-events: none; }
+  #menu-card-frame {
+    position: relative; width: min(820px, 94vw); height: min(500px, 82vh); border-radius: 1.5rem;
+    overflow: hidden; background: rgba(2, 6, 23, 0.6); box-shadow: 0 0 60px rgba(234, 179, 8, 0.25);
+    display: flex; justify-content: center; align-items: center;
+  }
+  #menu-shader-canvas, #menu-glitch-canvas, #menu-brick-grid {
+    position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 1.5rem;
+  }
+  #menu-shader-canvas { z-index: -10; pointer-events: none; }
+  #menu-glitch-canvas { z-index: -9; pointer-events: none; }
+  #menu-brick-grid { z-index: 10; background: #000; overflow: hidden; }
+  #menu-vhs-hud {
+    position: absolute; inset: 0; padding: 28px; display: flex; flex-direction: column; justify-content: space-between;
+    pointer-events: none; font-family: 'Courier Prime', monospace; font-size: 13px; letter-spacing: 0.08em;
+    color: #fde047; opacity: 0.82; text-shadow: 1px 1px 2px #000; z-index: -5;
+  }
+  .vhs-row { display: flex; justify-content: space-between; align-items: flex-start; }
+  .vhs-row.end { align-items: flex-end; }
+  .vhs-rec { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 700; }
+  .vhs-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #dc2626; }
+  #map-selection-panel {
+    position: relative; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 20px; padding: 32px; text-align: center; pointer-events: none; width: 100%; height: 100%;
+  }
+  #menu-title {
+    font-size: clamp(26px, 4.5vw, 44px); font-weight: 900; color: #22d3ee; letter-spacing: 0.25em;
+    text-transform: uppercase; text-shadow: 0 0 18px rgba(34, 211, 238, 0.6); margin: 0;
+  }
+  #menu-subtitle {
+    font-size: 11px; color: rgba(103, 232, 249, 0.8); font-weight: 600; letter-spacing: 0.22em;
+    text-transform: uppercase; min-height: 16px; margin: 0;
+  }
+  #btnSkipIntro {
+    pointer-events: auto; padding: 12px 28px; background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(34, 211, 238, 0.6); color: #67e8f9; font-size: 12px; font-weight: 700;
+    border-radius: 12px; cursor: pointer;
+  }
+  #btnSkipIntro:hover { background: rgba(8, 51, 68, 0.85); }
   .grid-brick {
     background-color: #000000;
     border: 1px solid rgba(255, 255, 255, 0.92);
@@ -296,42 +339,42 @@
 </div>
 
 <!-- Cinematic Menu Intro Overlay (Brick Shatter + Backrooms Shader + Laser Reveal) -->
-<div id="main-menu-container" class="fixed inset-0 z-50 flex justify-center items-center overflow-hidden transition-opacity duration-700 bg-slate-950/85 backdrop-blur-sm">
-  <div id="menu-card-frame" class="relative w-[820px] max-w-[94vw] h-[500px] max-h-[82vh] rounded-3xl overflow-hidden bg-slate-950/60 shadow-[0_0_60px_rgba(234,179,8,0.25)] flex justify-center items-center">
-    <canvas id="menu-shader-canvas" class="absolute inset-0 w-full h-full -z-10 pointer-events-none rounded-3xl"></canvas>
-    <canvas id="menu-glitch-canvas" class="absolute inset-0 w-full h-full pointer-events-none rounded-3xl" style="z-index: -9;"></canvas>
+<div id="main-menu-container">
+  <div id="menu-card-frame">
+    <canvas id="menu-shader-canvas"></canvas>
+    <canvas id="menu-glitch-canvas"></canvas>
     <div class="vhs-scanlines"></div>
     <div class="vhs-vignette"></div>
-    <div id="menu-vhs-hud" class="absolute inset-0 p-8 flex flex-col justify-between pointer-events-none font-mono text-sm tracking-wider text-yellow-300 opacity-80" style="text-shadow: 1px 1px 2px #000; z-index: -5;">
-      <div class="flex justify-between items-start">
-        <div class="flex flex-col gap-1">
-          <div class="flex items-center gap-2"><span class="inline-block w-3 h-3 rounded-full bg-red-600 vhs-blink-effect"></span><span class="text-white font-bold">REC</span></div>
+    <div id="menu-vhs-hud">
+      <div class="vhs-row">
+        <div>
+          <div class="vhs-rec"><span class="vhs-dot vhs-blink-effect"></span><span>REC</span></div>
           <div>PLAY</div>
-          <div class="text-xs text-yellow-500 font-bold">GEN-2</div>
+          <div style="font-size:11px;color:#eab308;font-weight:700;">GEN-2</div>
         </div>
-        <div class="flex flex-col items-end gap-1 text-right">
+        <div style="text-align:right;">
           <div id="menu-battery-indicator">BATT [|||| ] 84%</div>
           <div>AUDIO AUTO</div>
         </div>
       </div>
-      <div id="menu-glitch-text" class="hidden"></div>
-      <div id="menu-signal-lost" class="hidden"></div>
-      <div class="flex justify-between items-end">
-        <div class="flex flex-col gap-1 text-xs">
+      <div id="menu-glitch-text" style="display:none;"></div>
+      <div id="menu-signal-lost" style="display:none;"></div>
+      <div class="vhs-row end">
+        <div style="font-size:11px;">
           <div id="menu-timestamp-date">MAR. 12 1991</div>
           <div id="menu-timestamp-time">AM 11:42:05</div>
         </div>
-        <div class="flex flex-col items-end text-right">
-          <div class="text-xs text-yellow-500 font-bold">BASTION FORGE</div>
+        <div style="text-align:right;">
+          <div style="font-size:11px;color:#eab308;font-weight:700;">BASTION FORGE</div>
           <div id="menu-recording-counter">0:00:00</div>
         </div>
       </div>
     </div>
-    <div id="menu-brick-grid" class="absolute inset-0 z-10 bg-black overflow-hidden rounded-3xl"></div>
-    <div id="map-selection-panel" class="relative z-20 flex flex-col items-center justify-center gap-6 p-8 text-center pointer-events-none w-full h-full" style="clip-path: inset(0 0 100% 0); opacity: 0;">
-      <h1 id="menu-title" class="orbitron text-4xl sm:text-5xl font-black text-cyan-400 tracking-[0.28em] uppercase drop-shadow-[0_0_18px_rgba(34,211,238,0.6)]">ORDINARY DEFENSE 2</h1>
-      <p id="menu-subtitle" class="text-[11px] text-cyan-300/80 font-semibold tracking-[0.22em] max-w-lg uppercase h-4 mx-auto"></p>
-      <button id="btnSkipIntro" class="menu-btn-animate no-tilt pointer-events-auto px-7 py-3 bg-slate-900/90 border border-cyan-400/60 text-cyan-300 orbitron text-xs font-bold rounded-xl hover:bg-cyan-950/80" style="opacity:0; transform: translateY(40px);">ENTER BASTION ▶</button>
+    <div id="menu-brick-grid"></div>
+    <div id="map-selection-panel" style="clip-path: inset(0 0 100% 0); opacity: 0;">
+      <h1 id="menu-title" class="orbitron">ORDINARY DEFENSE 2</h1>
+      <p id="menu-subtitle"></p>
+      <button id="btnSkipIntro" class="menu-btn-animate no-tilt orbitron" style="opacity:0; transform: translateY(40px);">ENTER BASTION ▶</button>
     </div>
   </div>
 </div>
