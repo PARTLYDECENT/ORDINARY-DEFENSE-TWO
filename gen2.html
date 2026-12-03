@@ -2453,6 +2453,9 @@
       const lA = new T.InstancedMesh(xenoLegsAGeo, lm, MAX_PER_TYPE);
       const lB = new T.InstancedMesh(xenoLegsBGeo, lm, MAX_PER_TYPE);
       lA.instanceMatrix.setUsage(T.DynamicDrawUsage); lB.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      lA.instanceColor = new T.InstancedBufferAttribute(new Float32Array(MAX_PER_TYPE * 3).fill(1), 3);
+      lB.instanceColor = new T.InstancedBufferAttribute(new Float32Array(MAX_PER_TYPE * 3).fill(1), 3);
+      lA.instanceColor.setUsage(T.DynamicDrawUsage); lB.instanceColor.setUsage(T.DynamicDrawUsage);
       lA.castShadow = lB.castShadow = true;
       lA.frustumCulled = lB.frustumCulled = false;
       lA.count = lB.count = 0;
@@ -2656,12 +2659,14 @@
           dummy.scale.setScalar(sc);
           dummy.updateMatrix();
           pool.legsA.setMatrixAt(idx, dummy.matrix);
+          pool.legsA.setColorAt(idx, tmpCol);
 
           dummy.position.set(e.pos.x + fwdX * strideB * 0.12 * sc, pool.baseY * sc + liftB, e.pos.z + fwdZ * strideB * 0.12 * sc);
           dummy.rotation.set(strideB * 0.08, e.yaw, 0);
           dummy.scale.setScalar(sc);
           dummy.updateMatrix();
           pool.legsB.setMatrixAt(idx, dummy.matrix);
+          pool.legsB.setColorAt(idx, tmpCol);
         }
 
         // Batched HP bar (only when damaged or boss)
@@ -2698,6 +2703,8 @@
         if (pool.legsA && pool.legsB) {
           pool.legsA.count = c; pool.legsA.instanceMatrix.needsUpdate = true;
           pool.legsB.count = c; pool.legsB.instanceMatrix.needsUpdate = true;
+          if (pool.legsA.instanceColor) pool.legsA.instanceColor.needsUpdate = true;
+          if (pool.legsB.instanceColor) pool.legsB.instanceColor.needsUpdate = true;
         }
       }
       hpBg.count = hpCount;
