@@ -1,0 +1,1903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D Procedural Realistic Trees</title>
+    <!-- Tailwind CSS for responsive UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #0f172a;
+            user-select: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+            touch-action: none;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Custom Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.15);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #34d399;
+            cursor: pointer;
+            border: 2px solid #064e3b;
+            box-shadow: 0 0 8px rgba(52, 211, 153, 0.5);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        /* Subtle custom scrollbar for panel */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+    <!-- 3D Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Top-Left Title & Live Stats Badge -->
+    <div class="fixed top-4 left-4 z-20 pointer-events-none flex flex-col gap-2 max-w-[calc(100vw-5rem)]">
+        <div class="bg-slate-900/75 backdrop-blur-md border border-white/10 rounded-2xl px-4 py-3 shadow-2xl pointer-events-auto">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3L4 14h5l-3 6h12l-3-6h5L12 3z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white leading-tight">Sylva 3D</h1>
+                    <p class="text-[11px] text-slate-400 leading-tight">Procedural Realistic Trees</p>
+                </div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-white/10 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-300 font-mono">
+                <span id="stat-trees">Trees: 0</span>
+                <span class="text-slate-600">•</span>
+                <span id="stat-leaves">Clusters: 0</span>
+                <span class="text-slate-600">•</span>
+                <span id="stat-fps" class="text-emerald-400">60 FPS</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top-Right Toggle Controls Button -->
+    <button id="toggle-panel-btn" aria-label="Toggle Controls"
+        class="fixed top-4 right-4 z-30 bg-slate-900/80 hover:bg-slate-800/90 backdrop-blur-md border border-white/15 text-white p-3 rounded-2xl shadow-xl transition-all active:scale-95 flex items-center gap-2">
+        <svg id="icon-sliders" class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+        </svg>
+        <span class="hidden sm:inline text-xs font-medium pr-1">Controls</span>
+    </button>
+
+    <!-- Collapsible Control Panel -->
+    <aside id="control-panel"
+        class="fixed top-16 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-5.5rem)] overflow-y-auto custom-scroll bg-slate-900/80 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl transition-all duration-300 origin-top-right">
+
+        <!-- Biome / Grove Preset -->
+        <div class="mb-4">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Grove Composition</label>
+            <div class="grid grid-cols-2 gap-1.5" id="preset-buttons">
+                <button data-preset="mixed" class="preset-btn px-2.5 py-2 rounded-xl text-xs font-medium border transition-all text-left bg-emerald-500/20 border-emerald-400/50 text-emerald-200">
+                    Mixed Woodland
+                </button>
+                <button data-preset="oak" class="preset-btn px-2.5 py-2 rounded-xl text-xs font-medium border transition-all text-left bg-white/5 border-white/10 text-slate-300 hover:bg-white/10">
+                    English Oaks
+                </button>
+                <button data-preset="pine" class="preset-btn px-2.5 py-2 rounded-xl text-xs font-medium border transition-all text-left bg-white/5 border-white/10 text-slate-300 hover:bg-white/10">
+                    Alpine Pines
+                </button>
+                <button data-preset="birch" class="preset-btn px-2.5 py-2 rounded-xl text-xs font-medium border transition-all text-left bg-white/5 border-white/10 text-slate-300 hover:bg-white/10">
+                    Silver Birches
+                </button>
+                <button data-preset="maple" class="preset-btn px-2.5 py-2 rounded-xl text-xs font-medium border transition-all text-left bg-white/5 border-white/10 text-slate-300 hover:bg-white/10">
+                    Japanese Maples
+                </button>
+                <button data-preset="specimen" class="preset-btn px-2.5 py-2 rounded-xl text-xs font-medium border transition-all text-left bg-white/5 border-white/10 text-slate-300 hover:bg-white/10">
+                    Hero Specimen
+                </button>
+            </div>
+        </div>
+
+        <!-- Season & Lighting -->
+        <div class="grid grid-cols-2 gap-3 mb-4">
+            <div>
+                <label for="season-select" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Season</label>
+                <select id="season-select" class="w-full bg-slate-800/90 border border-white/15 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+                    <option value="summer" selected>Lush Summer</option>
+                    <option value="spring">Fresh Spring</option>
+                    <option value="autumn">Golden Autumn</option>
+                    <option value="winter">Frosty Winter</option>
+                </select>
+            </div>
+            <div>
+                <label for="lighting-select" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Atmosphere</label>
+                <select id="lighting-select" class="w-full bg-slate-800/90 border border-white/15 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+                    <option value="golden" selected>Golden Hour</option>
+                    <option value="midday">Crisp Midday</option>
+                    <option value="misty">Misty Morning</option>
+                    <option value="dusk">Twilight Dusk</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="space-y-3.5 mb-5">
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-300">Tree Count</span>
+                    <span id="val-count" class="font-mono text-emerald-400">9</span>
+                </div>
+                <input id="slider-count" type="range" min="1" max="18" step="1" value="9" class="w-full">
+            </div>
+
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-300">Foliage Density</span>
+                    <span id="val-density" class="font-mono text-emerald-400">100%</span>
+                </div>
+                <input id="slider-density" type="range" min="40" max="150" step="10" value="100" class="w-full">
+            </div>
+
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-300">Wind Breeze</span>
+                    <span id="val-wind" class="font-mono text-emerald-400">1.0x</span>
+                </div>
+                <input id="slider-wind" type="range" min="0" max="2.5" step="0.1" value="1.0" class="w-full">
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-2">
+            <button id="btn-regenerate"
+                class="flex-1 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-semibold text-xs py-2.5 px-3 rounded-xl transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Regenerate Grove
+            </button>
+            <button id="btn-reset-cam" title="Reset Camera"
+                class="bg-white/10 hover:bg-white/15 active:scale-95 text-white text-xs font-medium py-2.5 px-3 rounded-xl border border-white/10 transition-all">
+                Reset View
+            </button>
+        </div>
+
+        <!-- Subtle Controls Hint -->
+        <p class="mt-3 pt-2.5 border-t border-white/10 text-[10px] text-slate-400 text-center leading-relaxed">
+            Drag to orbit • Scroll / Pinch to zoom • Right-drag to pan
+        </p>
+    </aside>
+
+    <!-- Loading Overlay (fades out after initial build) -->
+    <div id="loading-overlay" class="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center transition-opacity duration-500">
+        <div class="w-12 h-12 rounded-2xl border-2 border-emerald-500/30 border-t-emerald-400 animate-spin mb-4"></div>
+        <p class="text-sm font-medium text-slate-200 tracking-wide">Growing procedural forest...</p>
+    </div>
+
+    <script>
+    (function() {
+        'use strict';
+
+        // =========================================================================
+        // 1. DETERMINISTIC PRNG & MATH UTILITIES
+        // =========================================================================
+        class SeededRandom {
+            constructor(seed) {
+                this.seed = seed % 2147483647;
+                if (this.seed <= 0) this.seed += 2147483646;
+            }
+            next() {
+                this.seed = (this.seed * 16807) % 2147483647;
+                return (this.seed - 1) / 2147483646;
+            }
+            range(min, max) {
+                return min + this.next() * (max - min);
+            }
+            int(min, max) {
+                return Math.floor(this.range(min, max + 1));
+            }
+            pick(arr) {
+                return arr[Math.floor(this.next() * arr.length)];
+            }
+        }
+
+        // Smooth 2D value noise for terrain height and procedural textures
+        function hash2D(x, y) {
+            const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+            return h - Math.floor(h);
+        }
+
+        function valueNoise2D(x, y) {
+            const ix = Math.floor(x);
+            const iy = Math.floor(y);
+            const fx = x - ix;
+            const fy = y - iy;
+            const ux = fx * fx * (3.0 - 2.0 * fx);
+            const uy = fy * fy * (3.0 - 2.0 * fy);
+
+            const a = hash2D(ix, iy);
+            const b = hash2D(ix + 1, iy);
+            const c = hash2D(ix, iy + 1);
+            const d = hash2D(ix + 1, iy + 1);
+
+            return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+        }
+
+        function fbm2D(x, y, octaves = 4) {
+            let value = 0;
+            let amp = 0.5;
+            let freq = 1.0;
+            for (let i = 0; i < octaves; i++) {
+                value += amp * valueNoise2D(x * freq, y * freq);
+                freq *= 2.03;
+                amp *= 0.5;
+            }
+            return value;
+        }
+
+        // Terrain height function shared by ground mesh, trees, rocks, and grass
+        function getTerrainHeight(x, z) {
+            const dist = Math.sqrt(x * x + z * z);
+            // Keep central viewing area gently undulating, rising softly into distant hills
+            const gentleHills = (fbm2D(x * 0.035 + 10.5, z * 0.035 + 4.2, 4) - 0.48) * 3.8;
+            const microBump = (fbm2D(x * 0.14, z * 0.14, 2) - 0.5) * 0.35;
+            const centerFlatten = Math.min(1.0, dist / 9.0);
+            const rimRise = Math.max(0, (dist - 28) * 0.12);
+            return (gentleHills * (0.25 + 0.75 * centerFlatten)) + microBump + rimRise;
+        }
+
+        // Clean BufferGeometry merger (avoids external BufferGeometryUtils dependency)
+        function mergeBufferGeometries(geometries) {
+            let totalVerts = 0;
+            let totalIndices = 0;
+
+            for (let i = 0; i < geometries.length; i++) {
+                const g = geometries[i];
+                totalVerts += g.attributes.position.count;
+                totalIndices += g.index ? g.index.count : g.attributes.position.count;
+            }
+
+            const positions = new Float32Array(totalVerts * 3);
+            const normals = new Float32Array(totalVerts * 3);
+            const uvs = new Float32Array(totalVerts * 2);
+            const indices = new Uint32Array(totalIndices);
+
+            let vOffset = 0;
+            let iOffset = 0;
+
+            for (let i = 0; i < geometries.length; i++) {
+                const g = geometries[i];
+                const pos = g.attributes.position.array;
+                const norm = g.attributes.normal.array;
+                const uv = g.attributes.uv.array;
+                const count = g.attributes.position.count;
+
+                positions.set(pos, vOffset * 3);
+                normals.set(norm, vOffset * 3);
+                uvs.set(uv, vOffset * 2);
+
+                if (g.index) {
+                    const idx = g.index.array;
+                    for (let j = 0; j < idx.length; j++) {
+                        indices[iOffset + j] = idx[j] + vOffset;
+                    }
+                    iOffset += idx.length;
+                } else {
+                    for (let j = 0; j < count; j++) {
+                        indices[iOffset + j] = vOffset + j;
+                    }
+                    iOffset += count;
+                }
+                vOffset += count;
+            }
+
+            const merged = new THREE.BufferGeometry();
+            merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+            merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+            merged.setIndex(new THREE.BufferAttribute(indices, 1));
+            return merged;
+        }
+
+        // =========================================================================
+        // 2. PROCEDURAL CANVAS TEXTURES (BARK, LEAVES, GROUND)
+        // =========================================================================
+        const textureCache = {};
+
+        // Procedural realistic bark textures (diffuse + bump map)
+        function createBarkTextures(species) {
+            if (textureCache['bark_' + species]) return textureCache['bark_' + species];
+
+            const size = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            const bumpCanvas = document.createElement('canvas');
+            bumpCanvas.width = size;
+            bumpCanvas.height = size;
+            const bctx = bumpCanvas.getContext('2d');
+
+            if (species === 'birch') {
+                // Silver birch: creamy white papery bark with horizontal dark lenticels
+                ctx.fillStyle = '#e5e2d9';
+                ctx.fillRect(0, 0, size, size);
+                bctx.fillStyle = '#c8c8c8';
+                bctx.fillRect(0, 0, size, size);
+
+                // Subtle vertical cream/grey shading
+                for (let x = 0; x < size; x += 2) {
+                    const n = fbm2D(x * 0.03, 1.5, 3);
+                    ctx.fillStyle = `rgba(180, 172, 158, ${n * 0.25})`;
+                    ctx.fillRect(x, 0, 2, size);
+                }
+
+                // Horizontal papery streaks & dark lenticels
+                const rng = new SeededRandom(101);
+                for (let i = 0; i < 240; i++) {
+                    const y = rng.range(0, size);
+                    const x = rng.range(0, size);
+                    const w = rng.range(16, 75);
+                    const h = rng.range(1.5, 5.5);
+                    const dark = rng.next() > 0.35;
+                    ctx.fillStyle = dark
+                        ? `rgba(38, 34, 30, ${rng.range(0.55, 0.9)})`
+                        : `rgba(145, 130, 110, ${rng.range(0.3, 0.6)})`;
+                    ctx.fillRect(x, y, w, h);
+                    if (x + w > size) ctx.fillRect(x - size, y, w, h);
+
+                    bctx.fillStyle = dark ? '#303030' : '#808080';
+                    bctx.fillRect(x, y, w, h);
+                }
+
+                // Occasional dark gnarled patches
+                for (let i = 0; i < 14; i++) {
+                    const cx = rng.range(0, size);
+                    const cy = rng.range(0, size);
+                    const rx = rng.range(14, 35);
+                    const ry = rng.range(8, 22);
+                    const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rx);
+                    grad.addColorStop(0, 'rgba(42, 36, 30, 0.85)');
+                    grad.addColorStop(1, 'rgba(42, 36, 30, 0)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else {
+                // Oak, Pine, Maple: Deeply furrowed organic bark
+                const palette = species === 'pine'
+                    ? { base: [92, 58, 42], ridge: [132, 86, 62], furrow: [44, 26, 18], moss: [62, 74, 48] }
+                    : species === 'maple'
+                    ? { base: [96, 86, 78], ridge: [128, 118, 108], furrow: [54, 46, 40], moss: [70, 86, 56] }
+                    : { base: [78, 64, 52], ridge: [112, 95, 78], furrow: [36, 28, 22], moss: [64, 82, 48] };
+
+                const imgData = ctx.createImageData(size, size);
+                const bumpData = bctx.createImageData(size, size);
+                const d = imgData.data;
+                const bd = bumpData.data;
+
+                for (let y = 0; y < size; y++) {
+                    for (let x = 0; x < size; x++) {
+                        // Tileable-friendly elongated vertical ridges
+                        const nx = x / size;
+                        const ny = y / size;
+                        const warp = fbm2D(nx * 6.0, ny * 2.5, 3) * 0.25;
+                        const ridge = fbm2D((nx + warp) * 18.0, ny * 3.5, 4);
+                        const fine = valueNoise2D(nx * 48.0, ny * 18.0);
+                        const h = Math.max(0, Math.min(1, ridge * 0.8 + fine * 0.2));
+
+                        const idx = (y * size + x) * 4;
+                        let r, g, b;
+                        if (h < 0.42) {
+                            const t = h / 0.42;
+                            r = palette.furrow[0] + (palette.base[0] - palette.furrow[0]) * t;
+                            g = palette.furrow[1] + (palette.base[1] - palette.furrow[1]) * t;
+                            b = palette.furrow[2] + (palette.base[2] - palette.furrow[2]) * t;
+                        } else {
+                            const t = (h - 0.42) / 0.58;
+                            r = palette.base[0] + (palette.ridge[0] - palette.base[0]) * t;
+                            g = palette.base[1] + (palette.ridge[1] - palette.base[1]) * t;
+                            b = palette.base[2] + (palette.ridge[2] - palette.base[2]) * t;
+                        }
+
+                        // Subtle lichen/moss tint in crevices
+                        const mossNoise = fbm2D(nx * 5.0 + 3.1, ny * 5.0 + 7.4, 3);
+                        if (mossNoise > 0.66 && h < 0.55) {
+                            const mt = (mossNoise - 0.66) * 2.0;
+                            r = r * (1 - mt) + palette.moss[0] * mt;
+                            g = g * (1 - mt) + palette.moss[1] * mt;
+                            b = b * (1 - mt) + palette.moss[2] * mt;
+                        }
+
+                        d[idx] = r;
+                        d[idx + 1] = g;
+                        d[idx + 2] = b;
+                        d[idx + 3] = 255;
+
+                        const bv = Math.floor(h * 255);
+                        bd[idx] = bv;
+                        bd[idx + 1] = bv;
+                        bd[idx + 2] = bv;
+                        bd[idx + 3] = 255;
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+                bctx.putImageData(bumpData, 0, 0);
+            }
+
+            const map = new THREE.CanvasTexture(canvas);
+            map.wrapS = THREE.RepeatWrapping;
+            map.wrapT = THREE.RepeatWrapping;
+            map.encoding = THREE.sRGBEncoding;
+
+            const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+            bumpMap.wrapS = THREE.RepeatWrapping;
+            bumpMap.wrapT = THREE.RepeatWrapping;
+
+            const res = { map, bumpMap };
+            textureCache['bark_' + species] = res;
+            return res;
+        }
+
+        // Procedural realistic leaf sprig textures (broadleaf, pine needles, maple palmate)
+        function createLeafSprigTexture(type) {
+            if (textureCache['leaf_' + type]) return textureCache['leaf_' + type];
+
+            const size = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, size, size);
+
+            const rng = new SeededRandom(type === 'pine' ? 303 : type === 'maple' ? 505 : 707);
+
+            // Helper to draw a single realistic shaded broadleaf
+            function drawLeaf(cx, cy, len, wid, angle, shade) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(angle);
+
+                const g = Math.floor(205 + shade * 45);
+                const r = Math.floor(195 + shade * 45);
+                const b = Math.floor(185 + shade * 40);
+
+                const grad = ctx.createLinearGradient(0, 0, 0, -len);
+                grad.addColorStop(0, `rgb(${r - 35}, ${g - 35}, ${b - 35})`);
+                grad.addColorStop(0.5, `rgb(${r}, ${g}, ${b})`);
+                grad.addColorStop(1, `rgb(${Math.min(255, r + 20)}, ${Math.min(255, g + 20)}, ${Math.min(255, b + 15)})`);
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.bezierCurveTo(-wid, -len * 0.25, -wid * 0.9, -len * 0.78, 0, -len);
+                ctx.bezierCurveTo(wid * 0.9, -len * 0.78, wid, -len * 0.25, 0, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                // Center vein
+                ctx.strokeStyle = `rgba(255, 255, 240, 0.35)`;
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(0, -2);
+                ctx.lineTo(0, -len * 0.9);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            // Helper to draw a Japanese maple palmate leaf
+            function drawMapleLeaf(cx, cy, radius, angle, shade) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(angle);
+
+                const v = Math.floor(205 + shade * 45);
+                ctx.fillStyle = `rgb(${v}, ${v - 10}, ${v - 15})`;
+
+                const lobes = 5;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                for (let i = 0; i < lobes; i++) {
+                    const a = -Math.PI * 0.75 + (i / (lobes - 1)) * Math.PI * 1.5 - Math.PI / 2;
+                    const lLen = radius * (i === 2 ? 1.0 : i === 1 || i === 3 ? 0.85 : 0.6);
+                    const leftA = a - 0.22;
+                    const rightA = a + 0.22;
+                    ctx.lineTo(Math.cos(leftA) * lLen * 0.4, Math.sin(leftA) * lLen * 0.4);
+                    ctx.lineTo(Math.cos(a) * lLen, Math.sin(a) * lLen);
+                    ctx.lineTo(Math.cos(rightA) * lLen * 0.4, Math.sin(rightA) * lLen * 0.4);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+
+            if (type === 'pine') {
+                // Pine twig with dense radiating needle fans
+                ctx.strokeStyle = 'rgb(105, 80, 58)';
+                ctx.lineCap = 'round';
+                ctx.lineWidth = 7;
+                ctx.beginPath();
+                ctx.moveTo(size * 0.5, size * 0.94);
+                ctx.quadraticCurveTo(size * 0.48, size * 0.52, size * 0.5, size * 0.14);
+                ctx.stroke();
+
+                // Side twigs
+                const sideTwigs = [
+                    [0.5, 0.75, 0.22, 0.52],
+                    [0.5, 0.72, 0.78, 0.48],
+                    [0.5, 0.5, 0.24, 0.28],
+                    [0.5, 0.48, 0.76, 0.26]
+                ];
+                ctx.lineWidth = 4.5;
+                for (const [x1, y1, x2, y2] of sideTwigs) {
+                    ctx.beginPath();
+                    ctx.moveTo(size * x1, size * y1);
+                    ctx.lineTo(size * x2, size * y2);
+                    ctx.stroke();
+                }
+
+                // Draw hundreds of crisp needles along twigs
+                function drawNeedleCluster(cx, cy, count, lenMin, lenMax) {
+                    for (let i = 0; i < count; i++) {
+                        const a = rng.range(-Math.PI, Math.PI);
+                        const len = rng.range(lenMin, lenMax);
+                        const shade = Math.floor(rng.range(165, 248));
+                        ctx.strokeStyle = `rgb(${shade - 10}, ${shade}, ${shade - 12})`;
+                        ctx.lineWidth = rng.range(2.2, 3.8);
+                        ctx.beginPath();
+                        ctx.moveTo(cx, cy);
+                        ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+                        ctx.stroke();
+                    }
+                }
+
+                // Populate needles along main and side twigs
+                for (let t = 0.14; t <= 0.85; t += 0.08) {
+                    drawNeedleCluster(size * 0.5 + rng.range(-8, 8), size * t, 22, 34, 68);
+                }
+                for (const [x1, y1, x2, y2] of sideTwigs) {
+                    for (let s = 0.3; s <= 1.0; s += 0.22) {
+                        const px = size * (x1 + (x2 - x1) * s);
+                        const py = size * (y1 + (y2 - y1) * s);
+                        drawNeedleCluster(px, py, 20, 30, 58);
+                    }
+                }
+            } else {
+                // Broadleaf or Maple twig with rich overlapping leaves
+                ctx.strokeStyle = 'rgb(110, 92, 74)';
+                ctx.lineWidth = 5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(size * 0.5, size * 0.92);
+                ctx.quadraticCurveTo(size * 0.52, size * 0.52, size * 0.49, size * 0.18);
+                ctx.stroke();
+
+                // Sub-stems
+                ctx.lineWidth = 3;
+                const stems = [
+                    [0.5, 0.72, 0.25, 0.55],
+                    [0.5, 0.68, 0.76, 0.52],
+                    [0.5, 0.48, 0.26, 0.30],
+                    [0.5, 0.45, 0.74, 0.28]
+                ];
+                for (const [x1, y1, x2, y2] of stems) {
+                    ctx.beginPath();
+                    ctx.moveTo(size * x1, size * y1);
+                    ctx.lineTo(size * x2, size * y2);
+                    ctx.stroke();
+                }
+
+                // Draw dense cluster of leaves (drawn in grayscale/white-tinted so instanceColor tints cleanly!)
+                const leafCount = type === 'birch' ? 42 : type === 'maple' ? 28 : 34;
+                for (let i = 0; i < leafCount; i++) {
+                    const anglePos = rng.range(0, Math.PI * 2);
+                    const rad = Math.sqrt(rng.next()) * size * 0.35;
+                    const lx = size * 0.5 + Math.cos(anglePos) * rad;
+                    const ly = size * 0.48 + Math.sin(anglePos) * rad * 0.95;
+                    const rot = Math.atan2(ly - size * 0.52, lx - size * 0.5) + Math.PI * 0.5 + rng.range(-0.6, 0.6);
+                    const shade = rng.range(-0.35, 0.35);
+
+                    if (type === 'maple') {
+                        drawMapleLeaf(lx, ly, rng.range(48, 78), rot, shade);
+                    } else if (type === 'birch') {
+                        drawLeaf(lx, ly, rng.range(52, 82), rng.range(22, 34), rot, shade);
+                    } else {
+                        // Oak / broadleaf
+                        drawLeaf(lx, ly, rng.range(64, 102), rng.range(30, 48), rot, shade);
+                    }
+                }
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.encoding = THREE.sRGBEncoding;
+            textureCache['leaf_' + type] = tex;
+            return tex;
+        }
+
+        // Procedural ground texture (moss, grass, soil variation)
+        function createGroundTexture() {
+            if (textureCache.ground) return textureCache.ground;
+            const size = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const imgData = ctx.createImageData(size, size);
+            const d = imgData.data;
+
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    const n1 = fbm2D(x * 0.04, y * 0.04, 4);
+                    const n2 = valueNoise2D(x * 0.25, y * 0.25);
+                    const v = n1 * 0.75 + n2 * 0.25;
+                    const idx = (y * size + x) * 4;
+                    // Neutral earthy-green micro-detail (multiplied by vertex colors)
+                    d[idx] = Math.floor(175 + v * 65);
+                    d[idx + 1] = Math.floor(185 + v * 60);
+                    d[idx + 2] = Math.floor(165 + v * 55);
+                    d[idx + 3] = 255;
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(18, 18);
+            tex.encoding = THREE.sRGBEncoding;
+            textureCache.ground = tex;
+            return tex;
+        }
+
+        // =========================================================================
+        // 3. PROCEDURAL TREE GEOMETRY GENERATOR
+        // =========================================================================
+
+        // Build a smoothly tapered, organically gnarled tube segment along a list of 3D points
+        function buildTaperedBranchGeometry(points, radii, radialSegs, uvYStart = 0, uvScale = 1.0, rootFlare = false) {
+            const rings = points.length;
+            const vertCount = rings * (radialSegs + 1);
+            const positions = new Float32Array(vertCount * 3);
+            const normals = new Float32Array(vertCount * 3);
+            const uvs = new Float32Array(vertCount * 2);
+            const indices = [];
+
+            let prevNormal = new THREE.Vector3(1, 0, 0);
+            const tangent = new THREE.Vector3();
+            const normal = new THREE.Vector3();
+            const binormal = new THREE.Vector3();
+            let distAccum = uvYStart;
+
+            for (let i = 0; i < rings; i++) {
+                const p = points[i];
+                if (i === 0) {
+                    tangent.subVectors(points[1], points[0]).normalize();
+                } else if (i === rings - 1) {
+                    tangent.subVectors(points[i], points[i - 1]).normalize();
+                } else {
+                    tangent.subVectors(points[i + 1], points[i - 1]).normalize();
+                }
+
+                if (i > 0) {
+                    distAccum += points[i].distanceTo(points[i - 1]);
+                }
+
+                // Parallel transport frame to prevent twisting
+                if (i === 0) {
+                    const up = Math.abs(tangent.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+                    normal.crossVectors(up, tangent).normalize();
+                } else {
+                    normal.copy(prevNormal).addScaledVector(tangent, -prevNormal.dot(tangent));
+                    if (normal.lengthSq() < 1e-6) {
+                        normal.set(1, 0, 0);
+                    }
+                    normal.normalize();
+                }
+                prevNormal.copy(normal);
+                binormal.crossVectors(tangent, normal).normalize();
+
+                const baseRadius = radii[i];
+                const vCoord = distAccum * uvScale;
+
+                for (let j = 0; j <= radialSegs; j++) {
+                    const u = j / radialSegs;
+                    const theta = u * Math.PI * 2;
+                    const cosT = Math.cos(theta);
+                    const sinT = Math.sin(theta);
+
+                    // Add realistic root buttress fluting at base of trunk
+                    let r = baseRadius;
+                    if (rootFlare && i < 3) {
+                        const flareFactor = (1 - i / 3);
+                        const flutes = 1.0 + flareFactor * 0.42 * (0.5 + 0.5 * Math.sin(theta * 5.0 + 0.7));
+                        r *= flutes;
+                    }
+
+                    const nx = normal.x * cosT + binormal.x * sinT;
+                    const ny = normal.y * cosT + binormal.y * sinT;
+                    const nz = normal.z * cosT + binormal.z * sinT;
+
+                    const vIdx = i * (radialSegs + 1) + j;
+                    positions[vIdx * 3] = p.x + nx * r;
+                    positions[vIdx * 3 + 1] = p.y + ny * r;
+                    positions[vIdx * 3 + 2] = p.z + nz * r;
+
+                    normals[vIdx * 3] = nx;
+                    normals[vIdx * 3 + 1] = ny;
+                    normals[vIdx * 3 + 2] = nz;
+
+                    uvs[vIdx * 2] = u;
+                    uvs[vIdx * 2 + 1] = vCoord;
+                }
+            }
+
+            for (let i = 0; i < rings - 1; i++) {
+                for (let j = 0; j < radialSegs; j++) {
+                    const a = i * (radialSegs + 1) + j;
+                    const b = (i + 1) * (radialSegs + 1) + j;
+                    const c = (i + 1) * (radialSegs + 1) + (j + 1);
+                    const d = i * (radialSegs + 1) + (j + 1);
+                    indices.push(a, b, d);
+                    indices.push(b, c, d);
+                }
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+            geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+            geo.setIndex(indices);
+            return geo;
+        }
+
+        // Crossed slightly-cupped leaf cluster card geometry (looks full from every 3D angle)
+        function createLeafClusterGeometry() {
+            const cards = [];
+            const angles = [
+                { rx: 0.15, ry: 0, rz: 0.08 },
+                { rx: -0.18, ry: Math.PI / 3, rz: -0.1 },
+                { rx: 0.2, ry: (2 * Math.PI) / 3, rz: 0.05 }
+            ];
+            for (const a of angles) {
+                const plane = new THREE.PlaneGeometry(1.0, 1.0, 2, 2);
+                // Slightly cup the card for natural 3D light catch
+                const pos = plane.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    const px = pos.getX(i);
+                    const py = pos.getY(i);
+                    const cup = -(px * px + py * py) * 0.22;
+                    pos.setZ(i, cup);
+                }
+                plane.computeVertexNormals();
+                plane.rotateX(a.rx);
+                plane.rotateY(a.ry);
+                plane.rotateZ(a.rz);
+                cards.push(plane);
+            }
+            return mergeBufferGeometries(cards);
+        }
+
+        // Generate a complete realistic tree (returns bark BufferGeometry + leaf cluster descriptors)
+        function generateTreeData(species, seed, foliageDensityMul) {
+            const rng = new SeededRandom(seed);
+            const branchGeos = [];
+            const leafClusters = [];
+
+            if (species === 'pine') {
+                // ===============================================================
+                // SCOTS / ALPINE PINE: Tall straight trunk + whorled drooping tiers
+                // ===============================================================
+                const height = rng.range(9.5, 13.5);
+                const baseRadius = rng.range(0.32, 0.44);
+                const trunkSegs = 12;
+                const trunkPts = [];
+                const trunkRadii = [];
+
+                let leanX = rng.range(-0.04, 0.04);
+                let leanZ = rng.range(-0.04, 0.04);
+
+                for (let i = 0; i <= trunkSegs; i++) {
+                    const t = i / trunkSegs;
+                    const y = t * height;
+                    const swayX = Math.sin(t * 3.5) * 0.14 + leanX * y;
+                    const swayZ = Math.cos(t * 2.8) * 0.14 + leanZ * y;
+                    trunkPts.push(new THREE.Vector3(swayX, y - 0.18, swayZ));
+                    const r = baseRadius * Math.pow(1 - t * 0.92, 1.15);
+                    trunkRadii.push(Math.max(0.03, r));
+                }
+                branchGeos.push(buildTaperedBranchGeometry(trunkPts, trunkRadii, 9, 0, 0.65, true));
+
+                // Whorled tiers of branches from 28% to 98% of height
+                const tierCount = rng.int(10, 14);
+                for (let tier = 0; tier < tierCount; tier++) {
+                    const t = 0.26 + (tier / (tierCount - 1)) * 0.72;
+                    const idxF = t * trunkSegs;
+                    const idx0 = Math.min(trunkSegs - 1, Math.floor(idxF));
+                    const frac = idxF - idx0;
+                    const origin = new THREE.Vector3().lerpVectors(trunkPts[idx0], trunkPts[idx0 + 1], frac);
+
+                    const branchesInTier = t > 0.85 ? 4 : rng.int(5, 7);
+                    const tierRadius = (1 - (t - 0.2) * 0.95) * rng.range(2.8, 3.6);
+                    const baseAngle = tier * 1.15 + rng.range(0, 0.5);
+
+                    for (let b = 0; b < branchesInTier; b++) {
+                        const angle = baseAngle + (b / branchesInTier) * Math.PI * 2 + rng.range(-0.22, 0.22);
+                        const len = Math.max(0.5, tierRadius * rng.range(0.75, 1.15));
+                        const bPts = [];
+                        const bRad = [];
+                        const bSegs = 5;
+                        const dirX = Math.cos(angle);
+                        const dirZ = Math.sin(angle);
+                        const startR = Math.max(0.025, baseRadius * (1 - t) * 0.34);
+
+                        for (let s = 0; s <= bSegs; s++) {
+                            const st = s / bSegs;
+                            // Pine branches droop slightly then turn gently up at the tips
+                            const droop = -Math.sin(st * Math.PI * 0.85) * len * (0.28 - t * 0.18) + (st * st * 0.25);
+                            bPts.push(new THREE.Vector3(
+                                origin.x + dirX * len * st,
+                                origin.y + droop,
+                                origin.z + dirZ * len * st
+                            ));
+                            bRad.push(Math.max(0.014, startR * (1 - st * 0.82)));
+                        }
+                        branchGeos.push(buildTaperedBranchGeometry(bPts, bRad, 5, 0, 1.0, false));
+
+                        // Attach lush needle foliage pads along outer 65% of branch
+                        const clusterCount = Math.max(2, Math.round((3 + (1 - t) * 4) * foliageDensityMul));
+                        for (let c = 0; c < clusterCount; c++) {
+                            const ct = 0.35 + (c / Math.max(1, clusterCount - 1)) * 0.65;
+                            const bi = Math.min(bSegs - 1, Math.floor(ct * bSegs));
+                            const bf = ct * bSegs - bi;
+                            const pos = new THREE.Vector3().lerpVectors(bPts[bi], bPts[bi + 1], bf);
+                            pos.x += rng.range(-0.35, 0.35);
+                            pos.y += rng.range(-0.12, 0.22);
+                            pos.z += rng.range(-0.35, 0.35);
+                            leafClusters.push({
+                                pos,
+                                scale: rng.range(0.95, 1.55) * (0.65 + (1 - t) * 0.45),
+                                rot: new THREE.Euler(rng.range(-0.4, 0.4), rng.range(0, Math.PI * 2), rng.range(-0.4, 0.4)),
+                                shade: 0.45 + t * 0.55 // Crown top gets brighter sun
+                            });
+                        }
+                    }
+                }
+
+                // Crown apex tuft
+                const apex = trunkPts[trunkSegs];
+                for (let i = 0; i < 4; i++) {
+                    leafClusters.push({
+                        pos: apex.clone().add(new THREE.Vector3(rng.range(-0.2, 0.2), rng.range(-0.1, 0.45), rng.range(-0.2, 0.2))),
+                        scale: rng.range(0.85, 1.25),
+                        rot: new THREE.Euler(rng.range(-0.3, 0.3), rng.range(0, Math.PI * 2), rng.range(-0.3, 0.3)),
+                        shade: 1.0
+                    });
+                }
+
+            } else {
+                // ===============================================================
+                // RECURSIVE BROADLEAF TREES: English Oak, Silver Birch, Japanese Maple
+                // ===============================================================
+                const cfg = species === 'birch' ? {
+                    trunkHeight: rng.range(4.2, 5.8),
+                    trunkRadius: rng.range(0.16, 0.23),
+                    maxDepth: 4,
+                    branchFactor: 0.72,
+                    spread: 0.52,
+                    upwardBias: 0.58,
+                    gnarl: 0.14,
+                    leafScale: [0.95, 1.45],
+                    clustersPerTip: 4
+                } : species === 'maple' ? {
+                    trunkHeight: rng.range(2.1, 3.0),
+                    trunkRadius: rng.range(0.22, 0.30),
+                    maxDepth: 4,
+                    branchFactor: 0.76,
+                    spread: 0.85,
+                    upwardBias: 0.22,
+                    gnarl: 0.28,
+                    leafScale: [1.05, 1.65],
+                    clustersPerTip: 5
+                } : { // English Oak
+                    trunkHeight: rng.range(2.9, 4.0),
+                    trunkRadius: rng.range(0.38, 0.52),
+                    maxDepth: 4,
+                    branchFactor: 0.75,
+                    spread: 0.78,
+                    upwardBias: 0.28,
+                    gnarl: 0.24,
+                    leafScale: [1.25, 2.05],
+                    clustersPerTip: 6
+                };
+
+                const canopyCenterApproxY = cfg.trunkHeight * 1.9;
+
+                function growBranch(startPos, dir, length, radius, depth, isTrunk) {
+                    const segs = isTrunk ? 7 : depth === 1 ? 5 : 4;
+                    const pts = [startPos.clone()];
+                    const rads = [radius];
+                    const curPos = startPos.clone();
+                    const curDir = dir.clone().normalize();
+                    const stepLen = length / segs;
+
+                    for (let s = 1; s <= segs; s++) {
+                        const t = s / segs;
+                        // Organic gnarl / wander
+                        curDir.x += rng.range(-cfg.gnarl, cfg.gnarl);
+                        curDir.y += rng.range(-cfg.gnarl * 0.4, cfg.gnarl * 0.5) + cfg.upwardBias * 0.12;
+                        curDir.z += rng.range(-cfg.gnarl, cfg.gnarl);
+                        curDir.normalize();
+
+                        curPos.addScaledVector(curDir, stepLen);
+                        pts.push(curPos.clone());
+                        const nextR = radius * (1 - t * (isTrunk ? 0.36 : 0.45));
+                        rads.push(Math.max(0.015, nextR));
+                    }
+
+                    const radialSegs = isTrunk ? 10 : depth === 1 ? 7 : depth === 2 ? 5 : 4;
+                    branchGeos.push(buildTaperedBranchGeometry(pts, rads, radialSegs, 0, isTrunk ? 0.6 : 1.0, isTrunk));
+
+                    const endPos = pts[pts.length - 1];
+                    const endRad = rads[rads.length - 1];
+
+                    // Spawn foliage on outer twigs (depth >= maxDepth - 1)
+                    if (depth >= cfg.maxDepth - 1) {
+                        const baseCount = depth === cfg.maxDepth ? cfg.clustersPerTip : Math.ceil(cfg.clustersPerTip * 0.45);
+                        const count = Math.max(1, Math.round(baseCount * foliageDensityMul));
+                        for (let c = 0; c < count; c++) {
+                            const frac = rng.range(0.45, 1.05);
+                            const p = new THREE.Vector3().lerpVectors(pts[Math.floor(segs * 0.5)], endPos, Math.min(1, frac));
+                            const jitter = (species === 'oak' ? 0.85 : 0.6);
+                            p.x += rng.range(-jitter, jitter);
+                            p.y += rng.range(-jitter * 0.45, jitter * 0.75);
+                            p.z += rng.range(-jitter, jitter);
+
+                            // Approximate ambient occlusion (outer/higher leaves brighter)
+                            const distOut = Math.sqrt(p.x * p.x + p.z * p.z);
+                            const heightNorm = Math.max(0, Math.min(1, (p.y - cfg.trunkHeight * 0.7) / (canopyCenterApproxY * 1.1)));
+                            const shade = Math.max(0.25, Math.min(1.0, 0.35 + heightNorm * 0.45 + Math.min(0.25, distOut * 0.05)));
+
+                            leafClusters.push({
+                                pos: p,
+                                scale: rng.range(cfg.leafScale[0], cfg.leafScale[1]),
+                                rot: new THREE.Euler(rng.range(0, Math.PI), rng.range(0, Math.PI * 2), rng.range(0, Math.PI)),
+                                shade
+                            });
+                        }
+                    }
+
+                    if (depth >= cfg.maxDepth) return;
+
+                    // Spawn child branches
+                    const childCount = isTrunk
+                        ? (species === 'birch' ? rng.int(4, 6) : rng.int(4, 5))
+                        : (depth === 1 ? rng.int(2, 4) : rng.int(2, 3));
+
+                    const baseAzimuth = rng.range(0, Math.PI * 2);
+
+                    for (let c = 0; c < childCount; c++) {
+                        // Birch has side branches starting partway up the trunk too
+                        const spawnT = (isTrunk && species === 'birch')
+                            ? rng.range(0.48, 0.98)
+                            : (isTrunk ? rng.range(0.75, 1.0) : rng.range(0.65, 1.0));
+                        const ptIdx = Math.min(pts.length - 1, Math.max(1, Math.round(spawnT * segs)));
+                        const spawnPos = pts[ptIdx].clone();
+
+                        const az = baseAzimuth + (c / childCount) * Math.PI * 2 + rng.range(-0.35, 0.35);
+                        const spreadAngle = cfg.spread * rng.range(0.65, 1.2);
+
+                        // Construct child direction tilted away from parent direction
+                        const childDir = curDir.clone();
+                        const perp = new THREE.Vector3(Math.cos(az), 0, Math.sin(az));
+                        childDir.lerp(perp, Math.min(0.88, spreadAngle)).normalize();
+                        childDir.y = Math.max(species === 'maple' ? -0.05 : 0.12, childDir.y + cfg.upwardBias * 0.35);
+                        childDir.normalize();
+
+                        const childLen = length * cfg.branchFactor * rng.range(0.78, 1.12);
+                        const childRad = endRad * rng.range(0.62, 0.78);
+
+                        growBranch(spawnPos, childDir, childLen, childRad, depth + 1, false);
+                    }
+                }
+
+                // Start trunk slightly below ground (y = -0.22) so root flare seats cleanly on slopes
+                const initialDir = new THREE.Vector3(rng.range(-0.07, 0.07), 1, rng.range(-0.07, 0.07)).normalize();
+                growBranch(new THREE.Vector3(0, -0.22, 0), initialDir, cfg.trunkHeight, cfg.trunkRadius, 0, true);
+            }
+
+            return {
+                barkGeometry: mergeBufferGeometries(branchGeos),
+                leafClusters
+            };
+        }
+
+        // =========================================================================
+        // 4. THREE.JS SCENE, LIGHTING, SKY DOME & WIND SHADER
+        // =========================================================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 220);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        container.appendChild(renderer.domElement);
+
+        // Shared wind shader uniforms
+        const windUniforms = {
+            uTime: { value: 0 },
+            uWindStrength: { value: 1.0 }
+        };
+
+        // Procedural Sky Dome with sun glow
+        const skyUniforms = {
+            uTopColor: { value: new THREE.Color('#2b5876') },
+            uHorizonColor: { value: new THREE.Color('#f6d3a5') },
+            uSunDir: { value: new THREE.Vector3(0.6, 0.35, -0.5).normalize() },
+            uSunColor: { value: new THREE.Color('#fff1cc') }
+        };
+
+        const skyMat = new THREE.ShaderMaterial({
+            uniforms: skyUniforms,
+            side: THREE.BackSide,
+            depthWrite: false,
+            vertexShader: `
+                varying vec3 vWorldPos;
+                void main() {
+                    vec4 wp = modelMatrix * vec4(position, 1.0);
+                    vWorldPos = wp.xyz;
+                    gl_Position = projectionMatrix * viewMatrix * wp;
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 uTopColor;
+                uniform vec3 uHorizonColor;
+                uniform vec3 uSunDir;
+                uniform vec3 uSunColor;
+                varying vec3 vWorldPos;
+                void main() {
+                    vec3 dir = normalize(vWorldPos);
+                    float h = clamp(dir.y, 0.0, 1.0);
+                    vec3 col = mix(uHorizonColor, uTopColor, pow(h, 0.55));
+                    float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+                    col += uSunColor * pow(sunDot, 12.0) * 0.35;
+                    col += uSunColor * smoothstep(0.996, 0.9992, sunDot) * 1.4;
+                    gl_FragColor = vec4(col, 1.0);
+                }
+            `
+        });
+        const skyDome = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 20), skyMat);
+        scene.add(skyDome);
+
+        // Lights
+        const hemiLight = new THREE.HemisphereLight('#b5d8ff', '#3a4a2c', 0.72);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight('#ffdfb0', 1.85);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 2;
+        sunLight.shadow.camera.far = 90;
+        const shadowRange = 28;
+        sunLight.shadow.camera.left = -shadowRange;
+        sunLight.shadow.camera.right = shadowRange;
+        sunLight.shadow.camera.top = shadowRange;
+        sunLight.shadow.camera.bottom = -shadowRange;
+        sunLight.shadow.bias = -0.0006;
+        scene.add(sunLight);
+
+        // Subtle fill light from opposite sky
+        const fillLight = new THREE.DirectionalLight('#8ab4f8', 0.35);
+        fillLight.position.set(-20, 12, 18);
+        scene.add(fillLight);
+
+        // =========================================================================
+        // 5. TERRAIN & FOREST FLOOR DETAILS (ROCKS + GRASS)
+        // =========================================================================
+        const terrainGroup = new THREE.Group();
+        scene.add(terrainGroup);
+
+        let groundMesh = null;
+        let grassMesh = null;
+
+        function buildTerrain(season) {
+            // Clear existing terrain elements
+            while (terrainGroup.children.length > 0) {
+                const child = terrainGroup.children[0];
+                terrainGroup.remove(child);
+                if (child.geometry) child.geometry.dispose();
+                if (child.material) child.material.dispose();
+            }
+
+            const size = 140;
+            const segs = 110;
+            const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+            geo.rotateX(-Math.PI / 2);
+
+            const pos = geo.attributes.position;
+            const colors = new Float32Array(pos.count * 3);
+
+            const cGrass = new THREE.Color(
+                season === 'winter' ? '#cdd7df' :
+                season === 'autumn' ? '#6c6835' :
+                season === 'spring' ? '#568036' : '#43662c'
+            );
+            const cMoss = new THREE.Color(
+                season === 'winter' ? '#9aa9b4' :
+                season === 'autumn' ? '#8c5327' : '#2e4d23'
+            );
+            const cDirt = new THREE.Color(
+                season === 'winter' ? '#7a8288' : '#5e4934'
+            );
+            const tmpCol = new THREE.Color();
+
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const z = pos.getZ(i);
+                const y = getTerrainHeight(x, z);
+                pos.setY(i, y);
+
+                const n = fbm2D(x * 0.08 + 5.2, z * 0.08 + 2.1, 3);
+                if (n < 0.42) {
+                    tmpCol.copy(cDirt).lerp(cGrass, n / 0.42);
+                } else {
+                    tmpCol.copy(cGrass).lerp(cMoss, (n - 0.42) / 0.58);
+                }
+                colors[i * 3] = tmpCol.r;
+                colors[i * 3 + 1] = tmpCol.g;
+                colors[i * 3 + 2] = tmpCol.b;
+            }
+            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            geo.computeVertexNormals();
+
+            const groundMat = new THREE.MeshStandardMaterial({
+                map: createGroundTexture(),
+                vertexColors: true,
+                roughness: 0.94,
+                metalness: 0.0
+            });
+            groundMesh = new THREE.Mesh(geo, groundMat);
+            groundMesh.receiveShadow = true;
+            terrainGroup.add(groundMesh);
+
+            // Scattered mossy boulders
+            const rng = new SeededRandom(8842);
+            const rockGeo = new THREE.DodecahedronGeometry(1, 1);
+            const rPos = rockGeo.attributes.position;
+            for (let i = 0; i < rPos.count; i++) {
+                const vx = rPos.getX(i), vy = rPos.getY(i), vz = rPos.getZ(i);
+                const n = 0.78 + 0.38 * valueNoise2D(vx * 2.1 + 3, vz * 2.1 + vy * 1.7);
+                rPos.setXYZ(i, vx * n, vy * n * 0.68, vz * n);
+            }
+            rockGeo.computeVertexNormals();
+
+            const rockMat = new THREE.MeshStandardMaterial({
+                color: season === 'winter' ? '#8c949b' : '#6c6e68',
+                roughness: 0.9,
+                metalness: 0.05
+            });
+
+            const rockCount = 22;
+            const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
+            rockInst.castShadow = true;
+            rockInst.receiveShadow = true;
+            const dummy = new THREE.Object3D();
+            for (let i = 0; i < rockCount; i++) {
+                const angle = rng.range(0, Math.PI * 2);
+                const dist = rng.range(4.5, 26);
+                const rx = Math.cos(angle) * dist;
+                const rz = Math.sin(angle) * dist;
+                const ry = getTerrainHeight(rx, rz);
+                const s = rng.range(0.35, 1.25);
+                dummy.position.set(rx, ry - s * 0.15, rz);
+                dummy.rotation.set(rng.range(0, 3), rng.range(0, 6), rng.range(0, 3));
+                dummy.scale.set(s * rng.range(0.8, 1.4), s * rng.range(0.6, 1.0), s * rng.range(0.8, 1.4));
+                dummy.updateMatrix();
+                rockInst.setMatrixAt(i, dummy.matrix);
+            }
+            rockInst.instanceMatrix.needsUpdate = true;
+            terrainGroup.add(rockInst);
+
+            // Instanced swaying grass tufts (reduced in winter)
+            const tuftCount = season === 'winter' ? 280 : 1100;
+            const blade1 = new THREE.PlaneGeometry(0.18, 0.55);
+            blade1.translate(0, 0.275, 0);
+            const blade2 = blade1.clone();
+            blade2.rotateY(Math.PI / 3);
+            const blade3 = blade1.clone();
+            blade3.rotateY((2 * Math.PI) / 3);
+            const tuftGeo = mergeBufferGeometries([blade1, blade2, blade3]);
+
+            const grassMat = new THREE.MeshStandardMaterial({
+                color: '#ffffff',
+                roughness: 0.85,
+                side: THREE.DoubleSide
+            });
+            attachWindShader(grassMat, 0.18);
+
+            grassMesh = new THREE.InstancedMesh(tuftGeo, grassMat, tuftCount);
+            grassMesh.receiveShadow = true;
+
+            const gBase = new THREE.Color(
+                season === 'winter' ? '#9aa094' :
+                season === 'autumn' ? '#8c7a38' :
+                season === 'spring' ? '#629c3a' : '#4a7c2c'
+            );
+            const gVar = new THREE.Color();
+
+            for (let i = 0; i < tuftCount; i++) {
+                const angle = rng.range(0, Math.PI * 2);
+                const dist = Math.sqrt(rng.next()) * 27;
+                const gx = Math.cos(angle) * dist;
+                const gz = Math.sin(angle) * dist;
+                const gy = getTerrainHeight(gx, gz);
+                const s = rng.range(0.65, 1.45);
+
+                dummy.position.set(gx, gy - 0.04, gz);
+                dummy.rotation.set(rng.range(-0.1, 0.1), rng.range(0, Math.PI * 2), rng.range(-0.1, 0.1));
+                dummy.scale.set(s, s * rng.range(0.75, 1.35), s);
+                dummy.updateMatrix();
+                grassMesh.setMatrixAt(i, dummy.matrix);
+
+                gVar.copy(gBase).offsetHSL(rng.range(-0.04, 0.04), rng.range(-0.08, 0.08), rng.range(-0.08, 0.08));
+                grassMesh.setColorAt(i, gVar);
+            }
+            grassMesh.instanceMatrix.needsUpdate = true;
+            if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
+            terrainGroup.add(grassMesh);
+        }
+
+        // Inject gentle GPU vertex wind sway into MeshStandardMaterial
+        function attachWindShader(material, amplitude) {
+            material.onBeforeCompile = (shader) => {
+                shader.uniforms.uTime = windUniforms.uTime;
+                shader.uniforms.uWindStrength = windUniforms.uWindStrength;
+                shader.vertexShader = `
+                    uniform float uTime;
+                    uniform float uWindStrength;
+                ` + shader.vertexShader;
+
+                shader.vertexShader = shader.vertexShader.replace(
+                    '#include <begin_vertex>',
+                    `
+                    #include <begin_vertex>
+                    #ifdef USE_INSTANCING
+                        vec3 instPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+                        float phase = instPos.x * 0.45 + instPos.z * 0.35 + instPos.y * 0.25;
+                        float sway = sin(uTime * 1.9 + phase) * 0.7 + sin(uTime * 3.7 + phase * 1.8) * 0.3;
+                        float gust = sin(uTime * 0.65 + instPos.x * 0.12) * 0.5 + 0.5;
+                        float factor = max(0.0, (position.y + 0.45)) * ${amplitude.toFixed(3)} * uWindStrength * (0.55 + 0.65 * gust);
+                        transformed.x += sway * factor;
+                        transformed.z += cos(uTime * 1.5 + phase) * factor * 0.65;
+                    #endif
+                    `
+                );
+            };
+        }
+
+        // =========================================================================
+        // 6. FOREST / GROVE MANAGEMENT
+        // =========================================================================
+        const forestGroup = new THREE.Group();
+        scene.add(forestGroup);
+
+        const state = {
+            preset: 'mixed',
+            season: 'summer',
+            lighting: 'golden',
+            treeCount: 9,
+            foliageDensity: 1.0,
+            windStrength: 1.0,
+            seed: Math.floor(Math.random() * 99999) + 1
+        };
+
+        // Seasonal foliage palettes per species
+        function getFoliagePalette(species, season) {
+            if (species === 'pine') {
+                if (season === 'winter') return ['#3c5a4a', '#4a6b5c', '#6e8c84', '#b8cdd4'];
+                if (season === 'autumn') return ['#26472c', '#325937', '#3f6940'];
+                return ['#234a28', '#2d5c32', '#396e3c', '#1e3e22'];
+            }
+            if (species === 'maple') {
+                if (season === 'winter') return ['#8a4b38', '#a85a3a', '#c48f7c'];
+                if (season === 'spring') return ['#b83b3b', '#cf5545', '#d97852'];
+                if (season === 'autumn') return ['#c4231e', '#e04819', '#f28b1d', '#9e1919'];
+                return ['#8c2323', '#a83228', '#751c1c', '#b8462c'];
+            }
+            if (species === 'birch') {
+                if (season === 'winter') return ['#c9bc9c', '#d8d0be'];
+                if (season === 'spring') return ['#7ec242', '#95d450', '#6ab035'];
+                if (season === 'autumn') return ['#e8b824', '#f2cc38', '#d9981e', '#c97e18'];
+                return ['#5c9c38', '#6eb043', '#4c872c', '#82bf52'];
+            }
+            // Oak
+            if (season === 'winter') return ['#8a6a4a', '#a38768', '#b8a692'];
+            if (season === 'spring') return ['#5ea332', '#74b83e', '#4c8c26'];
+            if (season === 'autumn') return ['#c96d22', '#de9126', '#9e431c', '#b87e24'];
+            return ['#386b24', '#467d2c', '#538c34', '#2d571d'];
+        }
+
+        // Apply atmospheric lighting & sky presets
+        function applyLightingPreset(preset) {
+            const configs = {
+                golden: {
+                    top: '#244b70', horizon: '#f2be88', sunCol: '#ffe2ad',
+                    sunPos: [34, 15, -24], sunInt: 2.05, hemiSky: '#9ec4eb', hemiGround: '#4a4028', hemiInt: 0.72,
+                    fogCol: '#d9b58f', fogDensity: 0.011, exposure: 1.08
+                },
+                midday: {
+                    top: '#2870c4', horizon: '#b8dcf5', sunCol: '#fffaf0',
+                    sunPos: [18, 36, -16], sunInt: 1.95, hemiSky: '#b8dcff', hemiGround: '#4a5c36', hemiInt: 0.85,
+                    fogCol: '#b7d4e8', fogDensity: 0.0085, exposure: 1.05
+                },
+                misty: {
+                    top: '#6e8499', horizon: '#cfdbe0', sunCol: '#edf5f7',
+                    sunPos: [25, 22, -28], sunInt: 1.25, hemiSky: '#d5e4eb', hemiGround: '#4c5749', hemiInt: 0.95,
+                    fogCol: '#c8d6dc', fogDensity: 0.022, exposure: 1.02
+                },
+                dusk: {
+                    top: '#121c38', horizon: '#c96f63', sunCol: '#ff9a6c',
+                    sunPos: [-32, 8, -26], sunInt: 1.45, hemiSky: '#5d6b99', hemiGround: '#242126', hemiInt: 0.58,
+                    fogCol: '#694e5c', fogDensity: 0.014, exposure: 1.0
+                }
+            };
+            const c = configs[preset] || configs.golden;
+            skyUniforms.uTopColor.value.set(c.top);
+            skyUniforms.uHorizonColor.value.set(c.horizon);
+            skyUniforms.uSunColor.value.set(c.sunCol);
+            skyUniforms.uSunDir.value.set(...c.sunPos).normalize();
+
+            sunLight.position.set(...c.sunPos);
+            sunLight.color.set(c.sunCol);
+            sunLight.intensity = c.sunInt;
+
+            hemiLight.color.set(c.hemiSky);
+            hemiLight.groundColor.set(c.hemiGround);
+            hemiLight.intensity = c.hemiInt;
+
+            scene.fog = new THREE.FogExp2(c.fogCol, c.fogDensity);
+            renderer.toneMappingExposure = c.exposure;
+        }
+
+        // Clear and regenerate the entire grove
+        function rebuildForest() {
+            // Dispose old meshes cleanly
+            while (forestGroup.children.length > 0) {
+                const obj = forestGroup.children[0];
+                forestGroup.remove(obj);
+                obj.traverse((child) => {
+                    if (child.geometry) child.geometry.dispose();
+                    if (child.material) {
+                        if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+                        else child.material.dispose();
+                    }
+                    if (child.customDepthMaterial) child.customDepthMaterial.dispose();
+                });
+            }
+
+            const rng = new SeededRandom(state.seed);
+            const count = state.preset === 'specimen' ? 1 : state.treeCount;
+
+            // Determine non-overlapping tree placements
+            const placements = [];
+            if (count === 1) {
+                placements.push({ x: 0, z: 0, scale: 1.15 });
+            } else {
+                const maxRadius = 11 + Math.sqrt(count) * 2.8;
+                let attempts = 0;
+                while (placements.length < count && attempts < 400) {
+                    attempts++;
+                    const r = placements.length === 0
+                        ? rng.range(0, 2.5)
+                        : Math.sqrt(rng.next()) * maxRadius;
+                    const a = rng.range(0, Math.PI * 2);
+                    const x = Math.cos(a) * r;
+                    const z = Math.sin(a) * r;
+
+                    let tooClose = false;
+                    for (const p of placements) {
+                        const dx = p.x - x;
+                        const dz = p.z - z;
+                        if (dx * dx + dz * dz < 23.0) { // Keep realistic canopy spacing
+                            tooClose = true;
+                            break;
+                        }
+                    }
+                    if (!tooClose) {
+                        placements.push({ x, z, scale: rng.range(0.84, 1.18) });
+                    }
+                }
+            }
+
+            // Group leaf clusters by species so each species renders in ONE ultra-fast InstancedMesh!
+            const leafBuckets = {
+                oak: [],
+                pine: [],
+                birch: [],
+                maple: []
+            };
+            const barkBuckets = {
+                oak: [],
+                pine: [],
+                birch: [],
+                maple: []
+            };
+
+            const speciesPool = state.preset === 'mixed'
+                ? ['oak', 'pine', 'birch', 'maple']
+                : state.preset === 'specimen'
+                ? ['oak']
+                : [state.preset];
+
+            // Winter reduces broadleaf foliage to realistic sparse clinging leaves
+            const winterFactor = state.season === 'winter' ? 0.22 : 1.0;
+
+            for (let i = 0; i < placements.length; i++) {
+                const p = placements[i];
+                const species = state.preset === 'mixed'
+                    ? speciesPool[i % speciesPool.length]
+                    : rng.pick(speciesPool);
+
+                const effectiveDensity = species === 'pine'
+                    ? state.foliageDensity
+                    : state.foliageDensity * winterFactor;
+
+                const treeData = generateTreeData(species, state.seed + i * 7919, effectiveDensity);
+                const groundY = getTerrainHeight(p.x, p.z);
+                const rotY = rng.range(0, Math.PI * 2);
+
+                const treeMatrix = new THREE.Matrix4();
+                const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rotY, 0));
+                treeMatrix.compose(
+                    new THREE.Vector3(p.x, groundY, p.z),
+                    quat,
+                    new THREE.Vector3(p.scale, p.scale, p.scale)
+                );
+
+                // Transform bark geometry into world space and collect
+                treeData.barkGeometry.applyMatrix4(treeMatrix);
+                barkBuckets[species].push(treeData.barkGeometry);
+
+                // Transform leaf cluster positions into world space
+                for (const cl of treeData.leafClusters) {
+                    const worldPos = cl.pos.clone().applyMatrix4(treeMatrix);
+                    leafBuckets[species].push({
+                        pos: worldPos,
+                        scale: cl.scale * p.scale,
+                        rot: cl.rot,
+                        shade: cl.shade
+                    });
+                }
+            }
+
+            // Create one merged bark mesh per species present
+            for (const species of Object.keys(barkBuckets)) {
+                const geos = barkBuckets[species];
+                if (geos.length === 0) continue;
+
+                const mergedBark = mergeBufferGeometries(geos);
+                geos.forEach(g => g.dispose());
+
+                const tex = createBarkTextures(species);
+                const barkMat = new THREE.MeshStandardMaterial({
+                    map: tex.map,
+                    bumpMap: tex.bumpMap,
+                    bumpScale: species === 'birch' ? 0.04 : 0.09,
+                    roughness: 0.92,
+                    metalness: 0.02
+                });
+
+                const barkMesh = new THREE.Mesh(mergedBark, barkMat);
+                barkMesh.castShadow = true;
+                barkMesh.receiveShadow = true;
+                forestGroup.add(barkMesh);
+            }
+
+            // Create one instanced foliage mesh per species present
+            let totalClusters = 0;
+            const dummy = new THREE.Object3D();
+            const baseClusterGeo = createLeafClusterGeometry();
+
+            for (const species of Object.keys(leafBuckets)) {
+                const clusters = leafBuckets[species];
+                if (clusters.length === 0) continue;
+                totalClusters += clusters.length;
+
+                const leafTex = createLeafSprigTexture(species === 'oak' ? 'oak' : species);
+                const leafMat = new THREE.MeshStandardMaterial({
+                    map: leafTex,
+                    alphaTest: 0.42,
+                    side: THREE.DoubleSide,
+                    roughness: 0.72,
+                    metalness: 0.0
+                });
+                attachWindShader(leafMat, 0.24);
+
+                const instMesh = new THREE.InstancedMesh(baseClusterGeo.clone(), leafMat, clusters.length);
+                instMesh.castShadow = true;
+                instMesh.receiveShadow = true;
+
+                // Custom depth material so sunlight casts crisp leaf-shaped dappled shadows!
+                instMesh.customDepthMaterial = new THREE.MeshDepthMaterial({
+                    depthPacking: THREE.RGBADepthPacking,
+                    map: leafTex,
+                    alphaTest: 0.42
+                });
+
+                const palette = getFoliagePalette(species, state.season).map(c => new THREE.Color(c));
+                const col = new THREE.Color();
+
+                for (let i = 0; i < clusters.length; i++) {
+                    const cl = clusters[i];
+                    dummy.position.copy(cl.pos);
+                    dummy.rotation.copy(cl.rot);
+                    dummy.scale.setScalar(cl.scale);
+                    dummy.updateMatrix();
+                    instMesh.setMatrixAt(i, dummy.matrix);
+
+                    // Pick palette color + apply canopy ambient occlusion shading
+                    const baseCol = palette[i % palette.length];
+                    col.copy(baseCol);
+                    const lumScale = 0.58 + cl.shade * 0.56;
+                    col.multiplyScalar(lumScale);
+                    col.offsetHSL(rng.range(-0.015, 0.015), rng.range(-0.04, 0.05), rng.range(-0.03, 0.03));
+                    instMesh.setColorAt(i, col);
+                }
+
+                instMesh.instanceMatrix.needsUpdate = true;
+                if (instMesh.instanceColor) instMesh.instanceColor.needsUpdate = true;
+                forestGroup.add(instMesh);
+            }
+            baseClusterGeo.dispose();
+
+            // Update HUD stats
+            document.getElementById('stat-trees').textContent = `Trees: ${placements.length}`;
+            document.getElementById('stat-leaves').textContent = `Clusters: ${totalClusters.toLocaleString()}`;
+        }
+
+        // =========================================================================
+        // 7. SMOOTH ORBIT / PAN / ZOOM CAMERA CONTROLLER (MOUSE + TOUCH)
+        // =========================================================================
+        const camCtrl = {
+            target: new THREE.Vector3(0, 3.8, 0),
+            targetGoal: new THREE.Vector3(0, 3.8, 0),
+            theta: 0.65,
+            thetaGoal: 0.65,
+            phi: 1.24,
+            phiGoal: 1.24,
+            radius: 22,
+            radiusGoal: 22,
+            isDragging: false,
+            isPanning: false,
+            lastX: 0,
+            lastY: 0,
+            pinchDist: 0,
+            autoRotate: true
+        };
+
+        function resetCamera() {
+            const isHero = state.preset === 'specimen';
+            camCtrl.targetGoal.set(0, isHero ? 3.8 : 3.5, 0);
+            camCtrl.thetaGoal = 0.65;
+            camCtrl.phiGoal = 1.25;
+            camCtrl.radiusGoal = isHero ? 14 : 23;
+            camCtrl.autoRotate = true;
+        }
+
+        function updateCamera(dt) {
+            if (camCtrl.autoRotate && !camCtrl.isDragging && !camCtrl.isPanning) {
+                camCtrl.thetaGoal += dt * 0.055;
+            }
+
+            const damp = Math.min(1, dt * 8.0);
+            camCtrl.theta += (camCtrl.thetaGoal - camCtrl.theta) * damp;
+            camCtrl.phi += (camCtrl.phiGoal - camCtrl.phi) * damp;
+            camCtrl.radius += (camCtrl.radiusGoal - camCtrl.radius) * damp;
+            camCtrl.target.lerp(camCtrl.targetGoal, damp);
+
+            const sinPhi = Math.sin(camCtrl.phi);
+            const x = camCtrl.target.x + camCtrl.radius * sinPhi * Math.sin(camCtrl.theta);
+            const y = camCtrl.target.y + camCtrl.radius * Math.cos(camCtrl.phi);
+            const z = camCtrl.target.z + camCtrl.radius * sinPhi * Math.cos(camCtrl.theta);
+
+            // Prevent camera from dipping underground
+            const minCamY = getTerrainHeight(x, z) + 0.9;
+            camera.position.set(x, Math.max(minCamY, y), z);
+            camera.lookAt(camCtrl.target);
+        }
+
+        function panCamera(dx, dy) {
+            const panSpeed = camCtrl.radius * 0.0014;
+            const forward = new THREE.Vector3();
+            camera.getWorldDirection(forward);
+            forward.y = 0;
+            forward.normalize();
+            const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+            camCtrl.targetGoal.addScaledVector(right, -dx * panSpeed);
+            camCtrl.targetGoal.addScaledVector(forward, dy * panSpeed);
+            camCtrl.targetGoal.x = Math.max(-22, Math.min(22, camCtrl.targetGoal.x));
+            camCtrl.targetGoal.z = Math.max(-22, Math.min(22, camCtrl.targetGoal.z));
+        }
+
+        // Mouse events
+        container.addEventListener('contextmenu', (e) => e.preventDefault());
+        container.addEventListener('mousedown', (e) => {
+            camCtrl.autoRotate = false;
+            if (e.button === 2 || e.shiftKey) {
+                camCtrl.isPanning = true;
+            } else {
+                camCtrl.isDragging = true;
+            }
+            camCtrl.lastX = e.clientX;
+            camCtrl.lastY = e.clientY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!camCtrl.isDragging && !camCtrl.isPanning) return;
+            const dx = e.clientX - camCtrl.lastX;
+            const dy = e.clientY - camCtrl.lastY;
+            camCtrl.lastX = e.clientX;
+            camCtrl.lastY = e.clientY;
+
+            if (camCtrl.isPanning) {
+                panCamera(dx, dy);
+            } else {
+                camCtrl.thetaGoal -= dx * 0.0065;
+                camCtrl.phiGoal = Math.max(0.28, Math.min(1.52, camCtrl.phiGoal - dy * 0.0055));
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            camCtrl.isDragging = false;
+            camCtrl.isPanning = false;
+        });
+
+        container.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            camCtrl.radiusGoal = Math.max(6, Math.min(52, camCtrl.radiusGoal + e.deltaY * 0.018));
+        }, { passive: false });
+
+        // Touch events (1-finger orbit, 2-finger pinch zoom)
+        container.addEventListener('touchstart', (e) => {
+            camCtrl.autoRotate = false;
+            if (e.touches.length === 1) {
+                camCtrl.isDragging = true;
+                camCtrl.lastX = e.touches[0].clientX;
+                camCtrl.lastY = e.touches[0].clientY;
+            } else if (e.touches.length === 2) {
+                camCtrl.isDragging = false;
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                camCtrl.pinchDist = Math.hypot(dx, dy);
+            }
+        }, { passive: true });
+
+        container.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 1 && camCtrl.isDragging) {
+                const dx = e.touches[0].clientX - camCtrl.lastX;
+                const dy = e.touches[0].clientY - camCtrl.lastY;
+                camCtrl.lastX = e.touches[0].clientX;
+                camCtrl.lastY = e.touches[0].clientY;
+                camCtrl.thetaGoal -= dx * 0.007;
+                camCtrl.phiGoal = Math.max(0.28, Math.min(1.52, camCtrl.phiGoal - dy * 0.006));
+            } else if (e.touches.length === 2) {
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                const dist = Math.hypot(dx, dy);
+                const delta = camCtrl.pinchDist - dist;
+                camCtrl.pinchDist = dist;
+                camCtrl.radiusGoal = Math.max(6, Math.min(52, camCtrl.radiusGoal + delta * 0.06));
+            }
+        }, { passive: true });
+
+        container.addEventListener('touchend', () => {
+            camCtrl.isDragging = false;
+        });
+
+        // Responsive Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // =========================================================================
+        // 8. UI EVENT BINDINGS
+        // =========================================================================
+        const panel = document.getElementById('control-panel');
+        const toggleBtn = document.getElementById('toggle-panel-btn');
+        let panelOpen = window.innerWidth >= 768;
+
+        function updatePanelVisibility() {
+            if (panelOpen) {
+                panel.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
+                panel.classList.add('opacity-100', 'scale-100');
+            } else {
+                panel.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
+                panel.classList.remove('opacity-100', 'scale-100');
+            }
+        }
+        updatePanelVisibility();
+
+        toggleBtn.addEventListener('click', () => {
+            panelOpen = !panelOpen;
+            updatePanelVisibility();
+        });
+
+        // Preset buttons
+        const presetBtns = document.querySelectorAll('.preset-btn');
+        presetBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                presetBtns.forEach(b => {
+                    b.classList.remove('bg-emerald-500/20', 'border-emerald-400/50', 'text-emerald-200');
+                    b.classList.add('bg-white/5', 'border-white/10', 'text-slate-300');
+                });
+                btn.classList.add('bg-emerald-500/20', 'border-emerald-400/50', 'text-emerald-200');
+                btn.classList.remove('bg-white/5', 'border-white/10', 'text-slate-300');
+
+                state.preset = btn.dataset.preset;
+                rebuildForest();
+                resetCamera();
+            });
+        });
+
+        // Season select
+        document.getElementById('season-select').addEventListener('change', (e) => {
+            state.season = e.target.value;
+            buildTerrain(state.season);
+            rebuildForest();
+        });
+
+        // Lighting select
+        document.getElementById('lighting-select').addEventListener('change', (e) => {
+            state.lighting = e.target.value;
+            applyLightingPreset(state.lighting);
+        });
+
+        // Sliders
+        const sliderCount = document.getElementById('slider-count');
+        const valCount = document.getElementById('val-count');
+        sliderCount.addEventListener('input', (e) => {
+            state.treeCount = parseInt(e.target.value, 10);
+            valCount.textContent = state.treeCount;
+        });
+        sliderCount.addEventListener('change', () => {
+            if (state.preset === 'specimen') {
+                state.preset = 'mixed';
+            }
+            rebuildForest();
+        });
+
+        const sliderDensity = document.getElementById('slider-density');
+        const valDensity = document.getElementById('val-density');
+        sliderDensity.addEventListener('input', (e) => {
+            valDensity.textContent = e.target.value + '%';
+            state.foliageDensity = parseInt(e.target.value, 10) / 100;
+        });
+        sliderDensity.addEventListener('change', () => rebuildForest());
+
+        const sliderWind = document.getElementById('slider-wind');
+        const valWind = document.getElementById('val-wind');
+        sliderWind.addEventListener('input', (e) => {
+            state.windStrength = parseFloat(e.target.value);
+            windUniforms.uWindStrength.value = state.windStrength;
+            valWind.textContent = state.windStrength.toFixed(1) + 'x';
+        });
+
+        // Regenerate & Reset buttons
+        document.getElementById('btn-regenerate').addEventListener('click', () => {
+            state.seed = Math.floor(Math.random() * 999999) + 1;
+            rebuildForest();
+        });
+
+        document.getElementById('btn-reset-cam').addEventListener('click', () => {
+            resetCamera();
+        });
+
+        // =========================================================================
+        // 9. ANIMATION LOOP & WINDOW ONLOAD INITIALIZATION
+        // =========================================================================
+        const clock = new THREE.Clock();
+        let fpsFrames = 0;
+        let fpsTime = 0;
+        const fpsEl = document.getElementById('stat-fps');
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.1);
+
+            windUniforms.uTime.value += dt;
+            updateCamera(dt);
+            renderer.render(scene, camera);
+
+            // FPS Counter
+            fpsFrames++;
+            fpsTime += dt;
+            if (fpsTime >= 0.5) {
+                const fps = Math.round(fpsFrames / fpsTime);
+                fpsEl.textContent = `${fps} FPS`;
+                fpsFrames = 0;
+                fpsTime = 0;
+            }
+        }
+
+        window.onload = function() {
+            try {
+                applyLightingPreset(state.lighting);
+                buildTerrain(state.season);
+                rebuildForest();
+                resetCamera();
+
+                // Fade out loading overlay
+                const loader = document.getElementById('loading-overlay');
+                if (loader) {
+                    loader.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => loader.remove(), 550);
+                }
+
+                animate();
+            } catch (err) {
+                console.error('Initialization error:', err);
+            }
+        };
+    })();
+    </script>
+</body>
+</html>

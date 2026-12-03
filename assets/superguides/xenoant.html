@@ -1,0 +1,2383 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>XENO-FORMICA // Specimen-X7 — Procedural 3D SDF Xenomorph Ant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #040507;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      user-select: none;
+      touch-action: none;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    #gl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #gl-canvas:active {
+      cursor: grabbing;
+    }
+    .inspector-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .inspector-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .inspector-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+    }
+    .glass-panel {
+      background: linear-gradient(160deg, rgba(11, 14, 18, 0.86), rgba(6, 8, 10, 0.92));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .btn-pill {
+      transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-pill:active {
+      transform: scale(0.96);
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 0.95; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.78); }
+    }
+    .live-dot {
+      animation: pulseDot 2.0s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="text-zinc-100 antialiased selection:bg-lime-500/30">
+
+  <!-- Full-Screen WebGL2 Raymarching Viewport -->
+  <canvas id="gl-canvas" aria-label="Interactive 3D Procedural SDF Xenomorph Ant Viewport"></canvas>
+
+  <!-- Boot / Compilation Overlay -->
+  <div id="boot-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#040507] transition-opacity duration-500">
+    <div class="flex flex-col items-center gap-4 px-6 text-center max-w-md">
+      <div class="relative w-14 h-14 flex items-center justify-center">
+        <div class="absolute inset-0 rounded-full border-2 border-lime-400/20"></div>
+        <div class="absolute inset-0 rounded-full border-t-2 border-lime-400 animate-spin"></div>
+        <span class="font-mono-tech text-xs font-semibold text-lime-300">X-7</span>
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-semibold tracking-[0.22em] text-zinc-100 uppercase">Compiling Xeno-Formica</h1>
+        <p id="boot-status" class="mt-1.5 font-mono-tech text-[11px] text-zinc-400">Initializing 6-Legged Tripod IK &amp; Biomech SDF PBR Pipeline...</p>
+      </div>
+      <div id="error-box" class="hidden mt-3 w-full rounded-xl border border-rose-500/40 bg-rose-950/40 p-3 text-left font-mono-tech text-[11px] text-rose-200 max-h-48 overflow-auto whitespace-pre-wrap"></div>
+    </div>
+  </div>
+
+  <!-- Top-Left Specimen Telemetry Badge -->
+  <header class="pointer-events-none fixed top-3 left-3 sm:top-5 sm:left-5 z-20 flex flex-col gap-2 max-w-[65vw]">
+    <div class="pointer-events-auto glass-panel rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3">
+      <div class="flex flex-col">
+        <div class="flex items-center gap-2">
+          <span class="live-dot inline-block w-2 h-2 rounded-full bg-lime-400 shadow-[0_0_8px_#a3e635]"></span>
+          <h1 class="text-xs sm:text-sm font-semibold tracking-[0.18em] text-zinc-100 uppercase">Xeno-Formica</h1>
+          <span class="hidden sm:inline-block rounded-md bg-lime-400/10 border border-lime-400/30 px-1.5 py-0.5 font-mono-tech text-[10px] text-lime-300">SPECIMEN-X7</span>
+        </div>
+        <div class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono-tech text-[10px] text-zinc-400">
+          <span>HEXAPOD 3D SDF</span>
+          <span class="text-zinc-600">•</span>
+          <span id="telemetry-fps" class="text-emerald-400">-- FPS</span>
+          <span class="text-zinc-600">•</span>
+          <span id="telemetry-res">----×----</span>
+          <span class="hidden md:inline text-zinc-600">•</span>
+          <span id="telemetry-mode" class="hidden md:inline text-zinc-300">MULTI-PBR+IBL</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Top-Right Action Bar -->
+  <div class="fixed top-3 right-3 sm:top-5 sm:right-5 z-30 flex items-center gap-2">
+    <button id="btn-strike-quick" title="Fire Inner Pharyngeal Jaw Strike (Spacebar)"
+      class="btn-pill glass-panel rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5 flex items-center gap-1.5 text-xs font-medium text-lime-200 border-lime-400/40 hover:text-white hover:border-lime-300/70 hover:bg-lime-400/15">
+      <svg class="w-4 h-4 text-lime-400" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+      </svg>
+      <span class="hidden sm:inline">Jaw Strike</span>
+    </button>
+
+    <button id="btn-light-drag" title="Toggle Drag Mode: Orbit Camera vs Rotate Key Light"
+      class="btn-pill glass-panel rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5 flex items-center gap-1.5 text-xs font-medium text-zinc-300 hover:text-white hover:border-white/20">
+      <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+      </svg>
+      <span class="hidden sm:inline" id="light-mode-label">Orbit</span>
+    </button>
+
+    <button id="btn-snapshot" title="Capture High-Res Render Snapshot"
+      class="btn-pill glass-panel rounded-xl p-2 sm:p-2.5 text-zinc-300 hover:text-white hover:border-white/20" aria-label="Capture Snapshot">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h2.2a1 1 0 00.8-.4l1.2-1.6a1 1 0 01.8-.4h4a1 1 0 01.8.4l1.2 1.6a1 1 0 00.8.4H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+        <circle cx="12" cy="13" r="3.5"></circle>
+      </svg>
+    </button>
+
+    <button id="btn-toggle-panel" title="Toggle Studio Inspector"
+      class="btn-pill glass-panel rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center gap-2 text-xs font-medium text-zinc-100 hover:border-lime-400/40">
+      <svg class="w-4 h-4 text-lime-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+      </svg>
+      <span class="hidden sm:inline">Inspector</span>
+    </button>
+  </div>
+
+  <!-- Right Studio Inspector Drawer -->
+  <aside id="inspector-panel"
+    class="fixed z-20 right-3 left-3 bottom-3 sm:left-auto sm:top-20 sm:bottom-5 sm:right-5 sm:w-80 max-h-[58vh] sm:max-h-[calc(100vh-6.2rem)] glass-panel rounded-2xl flex flex-col overflow-hidden transition-all duration-300 ease-out">
+    <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+      <div>
+        <h2 class="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-200">Studio Inspector</h2>
+        <p class="font-mono-tech text-[10px] text-zinc-500">Xeno-Formica Hexapod Rig</p>
+      </div>
+      <button id="btn-reset" class="btn-pill rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 px-2.5 py-1 font-mono-tech text-[10px] text-zinc-300 hover:text-white">
+        RESET
+      </button>
+    </div>
+
+    <div class="inspector-scroll overflow-y-auto px-4 py-3.5 space-y-5">
+      <!-- Camera Framing Presets -->
+      <section>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Camera Shot</span>
+          <span class="font-mono-tech text-[10px] text-zinc-400" id="lbl-cam-shot">HERO 3/4</span>
+        </div>
+        <div class="grid grid-cols-5 gap-1 p-1 rounded-xl bg-black/45 border border-white/5" id="cam-shot-group">
+          <button data-shot="full" class="shot-btn rounded-lg py-1.5 text-[10px] font-medium bg-white/15 text-white shadow-sm">Full</button>
+          <button data-shot="head" class="shot-btn rounded-lg py-1.5 text-[10px] font-medium text-zinc-400 hover:text-white">Head</button>
+          <button data-shot="side" class="shot-btn rounded-lg py-1.5 text-[10px] font-medium text-zinc-400 hover:text-white">Side</button>
+          <button data-shot="gaster" class="shot-btn rounded-lg py-1.5 text-[10px] font-medium text-zinc-400 hover:text-white">Gaster</button>
+          <button data-shot="low" class="shot-btn rounded-lg py-1.5 text-[10px] font-medium text-zinc-400 hover:text-white">Low</button>
+        </div>
+      </section>
+
+      <!-- Render Pass Selector -->
+      <section>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Shader Output</span>
+          <span class="font-mono-tech text-[10px] text-lime-400" id="lbl-render-mode">BEAUTY</span>
+        </div>
+        <div class="grid grid-cols-5 gap-1 p-1 rounded-xl bg-black/45 border border-white/5" id="render-mode-group">
+          <button data-mode="0" class="mode-btn rounded-lg py-1.5 text-[10px] font-medium bg-lime-600 text-white shadow-sm">Beauty</button>
+          <button data-mode="1" class="mode-btn rounded-lg py-1.5 text-[10px] font-medium text-zinc-400 hover:text-white">Clay</button>
+          <button data-mode="2" class="mode-btn rounded-lg py-1.5 text-[10px] font-medium text-zinc-400 hover:text-white">Norm</button>
+          <button data-mode="3" class="mode-btn rounded-lg py-1.5 text-[10px] font-medium text-zinc-400 hover:text-white">AO</button>
+          <button data-mode="4" class="mode-btn rounded-lg py-1.5 text-[10px] font-medium text-zinc-400 hover:text-white">SSS</button>
+        </div>
+      </section>
+
+      <!-- Lighting Rig Presets -->
+      <section>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Lighting Mood</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5" id="lighting-preset-group">
+          <button data-preset="0" class="preset-btn btn-pill rounded-xl px-2.5 py-2 text-left text-[11px] font-medium border border-lime-500/50 bg-lime-500/15 text-lime-100">
+            <span class="block">Hive Cold</span>
+            <span class="block font-mono-tech text-[9px] text-lime-300/75">Steel Rim + Obsidian</span>
+          </button>
+          <button data-preset="1" class="preset-btn btn-pill rounded-xl px-2.5 py-2 text-left text-[11px] font-medium border border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.07]">
+            <span class="block">Nostromo Bay</span>
+            <span class="block font-mono-tech text-[9px] text-zinc-500">Sodium Amber + Fog</span>
+          </button>
+          <button data-preset="2" class="preset-btn btn-pill rounded-xl px-2.5 py-2 text-left text-[11px] font-medium border border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.07]">
+            <span class="block">Acid Breach</span>
+            <span class="block font-mono-tech text-[9px] text-zinc-500">Caustic Rim + Dark</span>
+          </button>
+          <button data-preset="3" class="preset-btn btn-pill rounded-xl px-2.5 py-2 text-left text-[11px] font-medium border border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.07]">
+            <span class="block">Containment UV</span>
+            <span class="block font-mono-tech text-[9px] text-zinc-500">Cyan Rim + Glass</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Anatomy Spec Card -->
+      <section class="rounded-xl bg-black/35 border border-white/[0.06] px-3 py-2.5 flex items-center justify-between">
+        <div>
+          <span class="block text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-300">Hybrid Morphology</span>
+          <span class="block font-mono-tech text-[9px] text-zinc-500 mt-0.5">Smooth Xeno Dome • Inner Jaw • 6-Leg IK</span>
+        </div>
+        <span class="rounded-md bg-lime-500/15 border border-lime-500/30 px-2 py-0.5 font-mono-tech text-[9px] text-lime-300">ACTIVE</span>
+      </section>
+
+      <!-- Motion, Attack & Quality -->
+      <section class="space-y-3 pt-1 border-t border-white/10">
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-strike" class="btn-pill rounded-xl px-2.5 py-2 text-[11px] font-semibold border border-lime-500/60 bg-lime-500/20 hover:bg-lime-500/35 text-lime-100 flex items-center justify-center gap-1.5 shadow-[0_0_16px_rgba(132,204,22,0.18)]">
+            <svg class="w-3.5 h-3.5 text-lime-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+            </svg>
+            Inner Jaw
+          </button>
+          <button id="btn-autostrike" class="btn-pill rounded-xl px-2.5 py-2 text-[11px] font-medium border border-white/10 bg-white/[0.04] text-zinc-300 hover:text-white flex items-center justify-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+            Auto-Strike
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="btn-walk" class="btn-pill rounded-xl px-2 py-2 text-[11px] font-medium border border-lime-500/45 bg-lime-500/15 text-lime-100 flex items-center justify-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-lime-400"></span>
+            Skitter
+          </button>
+          <button id="btn-anim" class="btn-pill rounded-xl px-2 py-2 text-[11px] font-medium border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 flex items-center justify-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            Alive
+          </button>
+          <button id="btn-turntable" class="btn-pill rounded-xl px-2 py-2 text-[11px] font-medium border border-white/10 bg-white/[0.04] text-zinc-300 hover:text-white flex items-center justify-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+            Orbit
+          </button>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-zinc-400 text-[11px] uppercase tracking-wider">Render Scale</span>
+            <span class="font-mono-tech text-[10px] text-zinc-400" id="lbl-quality">1.0x</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-black/45 border border-white/5" id="quality-group">
+            <button data-scale="0.55" class="qual-btn rounded-lg py-1 font-mono-tech text-[10px] text-zinc-400 hover:text-white">0.55x</button>
+            <button data-scale="0.75" class="qual-btn rounded-lg py-1 font-mono-tech text-[10px] text-zinc-400 hover:text-white">0.75x</button>
+            <button data-scale="1.0" class="qual-btn rounded-lg py-1 font-mono-tech text-[10px] bg-white/15 text-white">1.0x</button>
+            <button data-scale="1.35" class="qual-btn rounded-lg py-1 font-mono-tech text-[10px] text-zinc-400 hover:text-white">Ultra</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-zinc-400 text-[11px] uppercase tracking-wider">Camera Lens</span>
+            <span class="font-mono-tech text-[10px] text-zinc-400" id="lbl-lens">55mm</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/45 border border-white/5" id="lens-group">
+            <button data-fov="1.45" class="lens-btn rounded-lg py-1 font-mono-tech text-[10px] text-zinc-400 hover:text-white">35mm</button>
+            <button data-fov="1.85" class="lens-btn rounded-lg py-1 font-mono-tech text-[10px] bg-white/15 text-white">55mm</button>
+            <button data-fov="2.75" class="lens-btn rounded-lg py-1 font-mono-tech text-[10px] text-zinc-400 hover:text-white">90mm</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Bottom-Left Navigation Legend -->
+  <div class="pointer-events-none fixed bottom-4 left-4 z-10 hidden sm:flex items-center gap-3 rounded-xl bg-black/40 backdrop-blur-md border border-white/5 px-3 py-1.5 font-mono-tech text-[10px] text-zinc-400">
+    <span><strong class="text-zinc-200">Drag</strong> Orbit</span>
+    <span class="text-zinc-600">|</span>
+    <span><strong class="text-zinc-200">Right / Shift</strong> Key Light</span>
+    <span class="text-zinc-600">|</span>
+    <span><strong class="text-zinc-200">Mid / Alt</strong> Pan</span>
+    <span class="text-zinc-600">|</span>
+    <span><strong class="text-zinc-200">Scroll</strong> Zoom</span>
+    <span class="text-zinc-600">|</span>
+    <span><strong class="text-zinc-200">Space</strong> Inner Jaw</span>
+    <span class="text-zinc-600">|</span>
+    <span><strong class="text-zinc-200">1-5</strong> Shots</span>
+  </div>
+
+  <!-- Non-blocking Toast Message Box -->
+  <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-2 transition-all duration-300 glass-panel rounded-xl px-4 py-2 font-mono-tech text-xs text-zinc-100 border border-lime-500/35">
+    Snapshot Saved
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * XENO-FORMICA // SPECIMEN-X7 (Procedural 3D SDF Xenomorph Ant)
+     * ----------------------------------------------------------------------------
+     * Real-Time WebGL2 / GLSL ES 3.00 SDF Raymarcher + Multi-PBR + Studio IBL:
+     *   - Sleek Glass-Smooth Xenomorph Head: Elongated swept-back obsidian dome
+     *     with zero surface bump noise and subtle parallax internal skull ribs,
+     *     curled upper lip, chrome-silver fangs, drooling saliva strands, and a
+     *     triggerable telescoping inner pharyngeal jaw.
+     *   - Formicidae Ant Hybrid Body: Slender twitching antennae, tucked lower
+     *     pincer palps, armored 3-part thorax with 4 dorsal biomech exhaust pipes,
+     *     pinched dual-node petiole, and a clean tapered 5-plate gaster (no stinger).
+     *   - 6 Articulated Insect Legs: Alternating Tripod Gait driven by soft-clamped
+     *     2-bone analytic IK locked mathematically to the scrolling deck floor.
+     * ============================================================================
+     */
+
+    // =========================================================================
+    // 1. SHARED FULL-SCREEN TRIANGLE VERTEX SHADER
+    // =========================================================================
+    const FULLSCREEN_VS = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+  vec2 pos = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  vUv = pos;
+  gl_Position = vec4(pos * 2.0 - 1.0, 0.0, 1.0);
+}
+`;
+
+    // =========================================================================
+    // 2. XENO-FORMICA FULL-BODY SDF RAYMARCHING PBR+IBL+SSS FRAGMENT SHADER
+    // =========================================================================
+    const RAYMARCH_FS = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform vec2  uResolution;
+uniform float uTime;
+uniform vec3  uCamPos;
+uniform vec3  uCamTarget;
+uniform float uFocal;
+uniform vec2  uLightAngles;
+uniform int   uRenderMode;     // 0:Beauty, 1:Clay, 2:Normals, 3:AO, 4:SSS
+uniform int   uLightingPreset; // 0:Hive Cold, 1:Nostromo Bay, 2:Acid Breach, 3:Containment UV
+uniform float uBreath;
+uniform float uWalkPhase;
+uniform float uWalkWeight;
+uniform float uFloorScroll;
+uniform float uStrikePhase;    // Inner pharyngeal jaw strike progress (0..1)
+uniform float uStrikeWeight;   // Inner jaw strike blend (0..1)
+
+const float FLOOR_Y = -1.35;
+
+// Material IDs:
+// 1.0 = Mirror-Smooth Smoked-Obsidian Xenomorph Cranial Dome (+ internal skull ghosting)
+// 2.0 = Armored Formicidae Chitin (thorax, gaster tergites, petiole, xeno jaw chassis, antennae, mandibles)
+// 3.0 = Ribbed Biomechanical Conduits / Back Pipes / Jaw Tendons / Inter-segment Membrane
+// 4.0 = Chrome-Silver Xenomorph Teeth & Inner Pharyngeal Jaw Fangs
+// 5.0 = Viscous Drooling Saliva Strands
+// 6.0 = Articulated Hexapod Insect Legs (coarse satin cuticle, glossy joint balls, wet tarsi)
+
+// -------------------------------------------------------------------------
+// MATH, ROTATION & C2-CONTINUOUS PROCEDURAL NOISE
+// -------------------------------------------------------------------------
+mat2 rot2(float a) {
+  float c = cos(a), s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+float smootherstep(float e0, float e1, float x) {
+  float t = clamp((x - e0) / max(e1 - e0, 1e-5), 0.0, 1.0);
+  return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+float hash31(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+
+vec3 hash33(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.xxy + p.yxx) * p.zyx);
+}
+
+float noise3(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+
+  float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+  float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+  float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+  float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+  float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+  float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+  float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+  float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+
+  float nx00 = mix(n000, n100, f.x);
+  float nx10 = mix(n010, n110, f.x);
+  float nx01 = mix(n001, n101, f.x);
+  float nx11 = mix(n011, n111, f.x);
+  float nxy0 = mix(nx00, nx10, f.y);
+  float nxy1 = mix(nx01, nx11, f.y);
+  return mix(nxy0, nxy1, f.z);
+}
+
+float fbm3(vec3 p) {
+  float v = 0.0;
+  float a = 0.5;
+  const mat3 m = mat3(
+     0.00,  0.80,  0.60,
+    -0.80,  0.36, -0.48,
+    -0.60, -0.48,  0.64
+  );
+  for (int i = 0; i < 4; i++) {
+    v += a * noise3(p);
+    p = m * p * 2.02 + vec3(13.1, 7.7, 5.3);
+    a *= 0.5;
+  }
+  return v;
+}
+
+float ridgedNoise(vec3 p) {
+  float n = noise3(p);
+  return 1.0 - abs(n * 2.0 - 1.0);
+}
+
+float gyroid(vec3 p) {
+  return dot(sin(p), cos(p.yzx));
+}
+
+vec2 cellNoise3(vec3 x) {
+  vec3 n = floor(x);
+  vec3 f = fract(x);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  for (int k = 0; k <= 1; k++) {
+    for (int j = 0; j <= 1; j++) {
+      for (int i = 0; i <= 1; i++) {
+        vec3 g = vec3(float(i), float(j), float(k));
+        vec3 o = hash33(n + g) * 0.78 + 0.11;
+        vec3 r = g + o - f;
+        float d = dot(r, r);
+        if (d < d1) {
+          d2 = d1;
+          d1 = d;
+        } else if (d < d2) {
+          d2 = d;
+        }
+      }
+    }
+  }
+  return vec2(sqrt(d1), sqrt(d2) - sqrt(d1));
+}
+
+vec3 darkOilFilm(float cosTheta, float phase) {
+  float x = (1.0 - clamp(cosTheta, 0.0, 1.0)) * 3.8 + phase;
+  vec3 tint = 0.5 + 0.5 * cos(vec3(0.35, 1.35, 2.45) + x * 2.3);
+  return mix(vec3(0.54, 0.66, 0.74), tint * vec3(0.58, 0.86, 0.90), 0.44);
+}
+
+// -------------------------------------------------------------------------
+// SDF BOOLEAN & GEOMETRIC PRIMITIVES
+// -------------------------------------------------------------------------
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / max(k, 1e-5), 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+float smax(float a, float b, float k) {
+  return -smin(-a, -b, k);
+}
+
+float sdSphere(vec3 p, float r) {
+  return length(p) - r;
+}
+
+float sdEllipsoid(vec3 p, vec3 r) {
+  float k0 = length(p / r);
+  float k1 = length(p / (r * r));
+  return k0 * (k0 - 1.0) / max(k1, 1e-5);
+}
+
+float sdRoundBox(vec3 p, vec3 b, float r) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
+}
+
+float sdCapsule(vec3 p, vec3 a, vec3 b, float r) {
+  vec3 pa = p - a;
+  vec3 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+
+float sdRoundCone(vec3 p, vec3 a, vec3 b, float r1, float r2) {
+  vec3 ba = b - a;
+  float l2 = dot(ba, ba);
+  float rr = r1 - r2;
+  float a2 = l2 - rr * rr;
+  float il2 = 1.0 / max(l2, 1e-6);
+
+  vec3 pa = p - a;
+  float y = dot(pa, ba);
+  float z = y - l2;
+  vec3 x = pa * l2 - ba * y;
+  float x2 = dot(x, x);
+  float y2 = y * y * l2;
+  float z2 = z * z * l2;
+
+  float k = sign(rr) * rr * rr * x2;
+  if (sign(z) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - r2;
+  if (sign(y) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - r1;
+  return (sqrt(max(x2 * a2 * il2, 0.0)) + y * rr) * il2 - r1;
+}
+
+float sdTorus(vec3 p, vec2 t) {
+  vec2 q = vec2(length(p.xz) - t.x, p.y);
+  return length(q) - t.y;
+}
+
+vec2 intersectBox(vec3 ro, vec3 rd, vec3 bMin, vec3 bMax) {
+  vec3 safeRd = vec3(
+    abs(rd.x) < 1e-6 ? 1e-6 : rd.x,
+    abs(rd.y) < 1e-6 ? 1e-6 : rd.y,
+    abs(rd.z) < 1e-6 ? 1e-6 : rd.z
+  );
+  vec3 invD = 1.0 / safeRd;
+  vec3 t0 = (bMin - ro) * invD;
+  vec3 t1 = (bMax - ro) * invD;
+  vec3 tmin = min(t0, t1);
+  vec3 tmax = max(t0, t1);
+  float tNear = max(max(tmin.x, tmin.y), tmin.z);
+  float tFar  = min(min(tmax.x, tmax.y), tmax.z);
+  return vec2(tNear, tFar);
+}
+
+// -------------------------------------------------------------------------
+// HEXAPOD KINEMATICS: ALTERNATING TRIPOD GAIT + INNER-JAW STRIKE + 2-BONE IK
+// -------------------------------------------------------------------------
+void getStrikeKinematics(
+  out float jawOpen, out float innerExt, out float innerBite,
+  out float headRear, out float mandFlare
+) {
+  float br = sin(uBreath * 1.9);
+  float baseJaw = 0.22 + 0.08 * br;
+
+  float w = uStrikeWeight;
+  if (w < 0.001) {
+    jawOpen = baseJaw;
+    innerExt = 0.0;
+    innerBite = 0.0;
+    headRear = 0.0;
+    mandFlare = 0.08 * sin(uBreath * 2.4);
+    return;
+  }
+
+  float t = clamp(uStrikePhase, 0.0, 1.0);
+  // 0.00..0.22: Rear head back, flare ant mandibles, unhinge Xeno jaw wide
+  // 0.22..0.52: Inner pharyngeal jaw shoots straight out and snaps shut
+  // 0.52..1.00: Retract smoothly back into throat
+  float openCurve = smootherstep(0.0, 0.22, t) * (1.0 - smootherstep(0.68, 1.0, t));
+  float shootOut  = smootherstep(0.20, 0.36, t) * (1.0 - smootherstep(0.56, 0.84, t));
+  float snapSnap  = smootherstep(0.32, 0.44, t) * (1.0 - smootherstep(0.46, 0.62, t));
+  float rearCurve = smootherstep(0.0, 0.20, t) * (1.0 - smootherstep(0.26, 0.50, t))
+                  - 0.45 * smootherstep(0.22, 0.36, t) * (1.0 - smootherstep(0.62, 1.0, t));
+
+  jawOpen   = baseJaw + 0.62 * openCurve * w;
+  innerExt  = shootOut * w;
+  innerBite = snapSnap * w;
+  headRear  = rearCurve * w;
+  mandFlare = 0.08 * sin(uBreath * 2.4) + 0.52 * openCurve * w;
+}
+
+void getBodyTransform(out vec3 bodyOff, out float bodyPitch, out float bodyRoll, out float bodyYaw) {
+  float w = uWalkWeight;
+  float ph = uWalkPhase;
+  float br = sin(uBreath * 1.9);
+
+  float jawOpen, innerExt, innerBite, headRear, mandFlare;
+  getStrikeKinematics(jawOpen, innerExt, innerBite, headRear, mandFlare);
+
+  // Crisp insectoid skitter bounce & lateral roll locked to alternating tripod phase
+  float bob   = (-0.042 * cos(2.0 * ph) - 0.020) * w + 0.015 * br + max(headRear, 0.0) * 0.09;
+  float sway  = sin(ph) * 0.036 * w;
+  float surge = -cos(2.0 * ph) * 0.022 * w - headRear * 0.08;
+
+  bodyOff   = vec3(sway, bob, surge);
+  bodyPitch = 0.03 * cos(2.0 * ph) * w - headRear * 0.16;
+  bodyRoll  = sin(ph) * 0.045 * w;
+  bodyYaw   = cos(ph) * 0.055 * w;
+}
+
+vec3 toBodySpace(vec3 p) {
+  vec3 bodyOff;
+  float bPitch, bRoll, bYaw;
+  getBodyTransform(bodyOff, bPitch, bRoll, bYaw);
+
+  vec3 q = p - bodyOff;
+  vec3 pivot = vec3(0.0, -0.36, 0.05);
+  q -= pivot;
+  q.xz = rot2(-bYaw) * q.xz;
+  q.xy = rot2(-bRoll) * q.xy;
+  q.yz = rot2(-bPitch) * q.yz;
+  q += pivot;
+  return q;
+}
+
+vec3 toHeadSpace(vec3 pb) {
+  float jawOpen, innerExt, innerBite, headRear, mandFlare;
+  getStrikeKinematics(jawOpen, innerExt, innerBite, headRear, mandFlare);
+
+  float scanYaw = sin(uTime * 1.15) * 0.14 + sin(uTime * 2.7) * 0.04;
+  float scanPit = 0.10 + 0.05 * cos(uTime * 1.55) - headRear * 0.24;
+  float scanRol = sin(uTime * 0.85) * 0.06;
+
+  vec3 pivot = vec3(0.0, -0.24, 0.72);
+  vec3 q = pb - pivot;
+  q.xz = rot2(-scanYaw) * q.xz;
+  q.xy = rot2(-scanRol) * q.xy;
+  q.yz = rot2(-scanPit) * q.yz;
+  return q;
+}
+
+// Soft-clamped 2-bone analytic IK solver (prevents insect knee snap-popping)
+vec3 solveTwoBoneIK(vec3 root, vec3 target, float L1, float L2, vec3 poleDir) {
+  vec3 diff = target - root;
+  float rawD = length(diff);
+  float maxReach = (L1 + L2) * 0.98;
+  float minReach = abs(L1 - L2) + 0.06;
+  float excess = max(rawD - maxReach * 0.92, 0.0);
+  float d = min(rawD, maxReach * 0.92 + (maxReach * 0.08) * tanh(excess / max(maxReach * 0.08, 1e-4)));
+  d = max(d, minReach);
+
+  vec3 dir = diff / max(rawD, 1e-5);
+  float cosA = clamp((L1 * L1 + d * d - L2 * L2) / max(2.0 * L1 * d, 1e-5), -0.995, 0.995);
+  float sinA = sqrt(max(1.0 - cosA * cosA, 0.0));
+
+  vec3 orthoPole = poleDir - dir * dot(poleDir, dir);
+  float poleLen = length(orthoPole);
+  orthoPole = poleLen > 1e-4 ? (orthoPole / poleLen) : vec3(0.0, 1.0, 0.0);
+
+  return root + dir * (L1 * cosA) + orthoPole * (L1 * sinA);
+}
+
+// Smooth C1/C2 Alternating Tripod Foot Stride locked mathematically to uFloorScroll (0.19326/rad)
+void evalAntFootStride(float ph, out float outZ, out float outY) {
+  const float TWO_PI = 6.2831853;
+  const float STANCE = 0.56;
+  const float STRIDE_HALF = 0.34; // Exact speed: 2*0.34 / (0.56 * 2*PI) = 0.19326/rad
+
+  float s = fract(ph / TWO_PI);
+  if (s < STANCE) {
+    float u = s / STANCE;
+    outZ = STRIDE_HALF * (1.0 - 2.0 * u);
+    outY = 0.0;
+  } else {
+    float u = (s - STANCE) / (1.0 - STANCE);
+    float su = smootherstep(0.0, 1.0, u);
+    outZ = mix(-STRIDE_HALF, STRIDE_HALF, su);
+    float lift = sin(u * 3.14159265);
+    outY = lift * lift * 0.26;
+  }
+}
+
+// -------------------------------------------------------------------------
+// SLEEK XENOMORPH HEAD + ANT ANTENNAE + TUCKED MANDIBLES + INNER JAW
+// -------------------------------------------------------------------------
+void sdXenomorphAntHead(
+  vec3 ph,
+  out float dDome, out float dJawChitin, out float dTendons,
+  out float dTeeth, out float dSaliva
+) {
+  // Conservative spherical distance bound covering the longer swept-back Xeno dome
+  float headBound = length(ph - vec3(0.0, 0.28, 0.22)) - 2.08;
+  dDome = max(headBound, 0.06);
+  dJawChitin = dDome;
+  dTendons = dDome;
+  dTeeth = dDome;
+  dSaliva = dDome;
+  if (headBound > 0.06) return;
+
+  dDome = 10.0;
+  dJawChitin = 10.0;
+  dTendons = 10.0;
+  dTeeth = 10.0;
+  dSaliva = 10.0;
+
+  float jawOpen, innerExt, innerBite, headRear, mandFlare;
+  getStrikeKinematics(jawOpen, innerExt, innerBite, headRear, mandFlare);
+
+  vec3 pm = vec3(abs(ph.x), ph.y, ph.z);
+
+  // 1. SLEEK, CLASSIC SMOOTH-SWEPT GIGER XENOMORPH CRANIAL DOME
+  vec3 domeA = vec3(0.0, 0.13, 0.66);
+  vec3 domeB = vec3(0.0, 0.34, 0.22);
+  vec3 domeC = vec3(0.0, 0.52, -0.36);
+  vec3 domeD = vec3(0.0, 0.60, -1.04);
+
+  // Slender, laterally compressed classic Xenomorph profile (Lipschitz-compensated, zero sharp keel)
+  vec3 pDome = vec3(ph.x * 1.24, ph.y, ph.z);
+  float dc1 = sdRoundCone(pDome, domeA, domeB, 0.205, 0.268);
+  float dc2 = sdRoundCone(pDome, domeB, domeC, 0.268, 0.252);
+  float dc3 = sdRoundCone(pDome, domeC, domeD, 0.252, 0.148);
+  float domeFore = sdEllipsoid(pDome - vec3(0.0, 0.12, 0.66), vec3(0.21, 0.165, 0.24));
+  dDome = smin(smin(smin(domeFore, dc1, 0.18), dc2, 0.24), dc3, 0.24) * 0.80;
+
+  // 2. SMOOTH EYELESS XENOMORPH BROW, CURVED UPPER LIP & MAXILLA
+  float browHood  = sdEllipsoid(vec3(ph.x * 1.12, ph.y, ph.z) - vec3(0.0, 0.08, 0.56), vec3(0.215, 0.115, 0.24)) * 0.89;
+  float snout     = sdRoundCone(vec3(ph.x * 1.14, ph.y, ph.z), vec3(0.0, 0.05, 0.44), vec3(0.0, -0.005, 0.90), 0.195, 0.132) * 0.87;
+  float upperLip  = sdEllipsoid(ph - vec3(0.0, 0.005, 0.86), vec3(0.142, 0.052, 0.115));
+  float cheekArch = sdRoundCone(pm, vec3(0.15, 0.09, 0.40), vec3(0.175, -0.02, 0.72), 0.058, 0.036);
+
+  float mouthCav = sdEllipsoid(ph - vec3(0.0, -0.075 - jawOpen * 0.05, 0.76), vec3(0.122, 0.102 + jawOpen * 0.07, 0.26));
+  float upperFace = smin(smin(browHood, snout, 0.10), upperLip, 0.055);
+  upperFace = smin(upperFace, cheekArch, 0.06);
+  upperFace = smax(upperFace, -mouthCav, 0.022);
+
+  // Smooth tapered occipital underside cradling the rear of the long dome
+  float skullBase = sdRoundCone(ph, vec3(0.0, -0.02, 0.08), vec3(0.0, 0.28, -0.64), 0.185, 0.135);
+  dJawChitin = smin(upperFace, skullBase, 0.095);
+
+  // 3. HINGED LOWER XENOMORPH MANDIBLE (UNHINGES WIDE ON STRIKE)
+  vec3 jawPivot = vec3(0.0, -0.06, 0.38);
+  vec3 pj = ph - jawPivot;
+  pj.yz = rot2(jawOpen * 0.68) * pj.yz;
+  vec3 pjm = vec3(abs(pj.x), pj.y, pj.z);
+
+  float jawArcL = sdRoundCone(pjm, vec3(0.142, -0.02, 0.02), vec3(0.092, -0.055, 0.46), 0.048, 0.040);
+  float chin    = sdEllipsoid(pj - vec3(0.0, -0.062, 0.45), vec3(0.112, 0.048, 0.085));
+  float lowerJaw = smin(jawArcL, chin, 0.042);
+  dJawChitin = smin(dJawChitin, lowerJaw, 0.030);
+
+  // 4. STRETCHED BIOMECH CHEEK TENDONS & SMOOTH SWEPT CRANIAL CONDUITS
+  vec3 tenTop1 = vec3(0.162, 0.015, 0.56);
+  vec3 tenBot1Local = vec3(0.128, -0.04, 0.24);
+  tenBot1Local.yz = rot2(-jawOpen * 0.68) * tenBot1Local.yz;
+  vec3 tenBot1 = jawPivot + tenBot1Local;
+
+  vec3 tenTop2 = vec3(0.145, 0.008, 0.68);
+  vec3 tenBot2Local = vec3(0.110, -0.05, 0.34);
+  tenBot2Local.yz = rot2(-jawOpen * 0.68) * tenBot2Local.yz;
+  vec3 tenBot2 = jawPivot + tenBot2Local;
+
+  dTendons = min(
+    sdCapsule(pm, tenTop1, tenBot1, 0.017),
+    sdCapsule(pm, tenTop2, tenBot2, 0.013)
+  );
+  float cranialTube = sdRoundCone(pm, vec3(0.175, 0.02, 0.30), vec3(0.145, 0.36, -0.62), 0.040, 0.025);
+  if (cranialTube < 0.05) {
+    cranialTube += sin((ph.z - ph.y * 0.6) * 56.0) * 0.0042;
+  }
+  dTendons = smin(dTendons, cranialTube, 0.025);
+
+  // 5. ROWS OF RAZOR-SHARP CHROME-SILVER XENOMORPH TEETH (UPPER + LOWER)
+  float teethBound = length(ph - vec3(0.0, -0.08, 0.78)) - 0.52;
+  if (teethBound < 0.05) {
+    for (int i = 0; i < 4; i++) {
+      float fi = float(i);
+      float ang = 0.22 + fi * 0.36;
+      float rx = sin(ang) * 0.112;
+      float rz = 0.69 + cos(ang) * 0.185;
+      float len = 0.068 - fi * 0.007;
+      vec3 uRoot = vec3(rx, -0.015, rz);
+      vec3 uTip  = vec3(rx * 0.88, -0.015 - len, rz - 0.012);
+      dTeeth = min(dTeeth, sdRoundCone(pm, uRoot, uTip, 0.014, 0.0025));
+
+      vec3 lRoot = vec3(rx * 0.90, -0.032, rz - 0.39);
+      vec3 lTip  = vec3(rx * 0.80, -0.032 + len * 0.92, rz - 0.40);
+      dTeeth = min(dTeeth, sdRoundCone(pjm, lRoot, lTip, 0.013, 0.0025));
+    }
+    vec3 sBot = jawPivot + vec3(0.065, -0.03, 0.36);
+    vec3 sBotR = sBot - jawPivot;
+    sBotR.yz = rot2(-jawOpen * 0.68) * sBotR.yz;
+    sBot = jawPivot + sBotR;
+    dSaliva = min(dSaliva, sdCapsule(pm, vec3(0.070, -0.02, 0.82), sBot, 0.0050));
+    dSaliva = min(dSaliva, sdCapsule(ph, vec3(-0.02, -0.03, 0.84), vec3(0.02, -0.18 - jawOpen * 0.16, 0.78), 0.0044));
+  } else {
+    dTeeth = teethBound;
+    dSaliva = teethBound;
+  }
+
+  // 6. TELESCOPING INNER PHARYNGEAL JAW (SHOOTS OUT ON STRIKE!)
+  if (innerExt > 0.01 || jawOpen > 0.28) {
+    float extZ = 0.56 + innerExt * 0.68;
+    float stalk = sdCapsule(ph, vec3(0.0, -0.07, 0.36), vec3(0.0, -0.08, extZ), 0.044);
+    if (stalk < 0.05) stalk += sin(ph.z * 78.0) * 0.004;
+    dTendons = min(dTendons, stalk);
+
+    vec3 pi = ph - vec3(0.0, -0.08, extZ + 0.08);
+    vec3 pim = vec3(abs(pi.x), pi.y, pi.z);
+    float innerOpen = (0.28 - 0.24 * innerBite) * (0.4 + 0.6 * innerExt);
+    float iUpper = sdEllipsoid(pi - vec3(0.0, 0.026 + innerOpen * 0.04, 0.02), vec3(0.058, 0.034, 0.082));
+    float iLower = sdEllipsoid(pi - vec3(0.0, -0.026 - innerOpen * 0.05, 0.015), vec3(0.054, 0.028, 0.076));
+    dJawChitin = min(dJawChitin, min(iUpper, iLower));
+
+    if (length(pi) < 0.18) {
+      for (int k = 0; k < 2; k++) {
+        float fk = float(k);
+        float tx = 0.022 + fk * 0.024;
+        float tz = 0.072 - fk * 0.028;
+        dTeeth = min(dTeeth, sdRoundCone(pim, vec3(tx, 0.015 + innerOpen * 0.03, tz), vec3(tx * 0.9, -0.012, tz), 0.0075, 0.0018));
+        dTeeth = min(dTeeth, sdRoundCone(pim, vec3(tx, -0.018 - innerOpen * 0.04, tz), vec3(tx * 0.9, 0.008, tz), 0.0070, 0.0018));
+      }
+    }
+  }
+
+  // 7. SLEEK ANT HYBRID ANTENNAE & TUCKED SUB-CHEEK MANDIBLE PALPS
+  float antTwitch = sin(uTime * 4.8) * 0.045 + sin(uTime * 11.2) * 0.022;
+  float antWhip = innerExt * 0.32;
+  vec3 aBase  = vec3(0.165, 0.09, 0.48);
+  vec3 aElbow = vec3(0.42 + antWhip * 0.22, 0.34 + antTwitch, 0.88 - antWhip * 0.20);
+  vec3 aTip   = vec3(0.66 + antWhip * 0.30 + sin(uTime * 3.1) * 0.05, 0.16 + antTwitch * 1.3, 1.28 - antWhip * 0.25);
+
+  float scape     = sdRoundCone(pm, aBase, aElbow, 0.019, 0.013);
+  float funiculus = sdRoundCone(pm, aElbow, aTip, 0.012, 0.0065);
+  dJawChitin = min(dJawChitin, smin(scape, funiculus, 0.012));
+
+  vec3 mPivot = vec3(0.165, -0.085, 0.52);
+  vec3 pMand = pm - mPivot;
+  pMand.xz = rot2(-(0.14 + mandFlare * 0.50)) * pMand.xz;
+  float mandA = sdRoundCone(pMand, vec3(0.0, 0.0, 0.0), vec3(0.085, -0.025, 0.21), 0.028, 0.018);
+  float mandB = sdRoundCone(pMand, vec3(0.085, -0.025, 0.21), vec3(-0.015, -0.04, 0.37), 0.018, 0.005);
+  dJawChitin = min(dJawChitin, smin(mandA, mandB, 0.014));
+}
+
+// -------------------------------------------------------------------------
+// FULL XENO-FORMICA SCENE SDF EVALUATION
+// Returns vec4(distance, matID, extraA, extraB)
+// -------------------------------------------------------------------------
+vec4 mapScene(vec3 p) {
+  vec3 pb = toBodySpace(p);
+  vec3 pbm = vec3(abs(pb.x), pb.y, pb.z);
+  vec3 ph = toHeadSpace(pb);
+
+  vec3 bodyOff;
+  float bPitch, bRoll, bYaw;
+  getBodyTransform(bodyOff, bPitch, bRoll, bYaw);
+
+  // -------------------------------------------------------
+  // A. XENOMORPH HEAD + ANTENNAE + MANDIBLES + INNER JAW
+  // -------------------------------------------------------
+  float dDome, dJawChitin, dTendons, dTeeth, dSaliva;
+  sdXenomorphAntHead(ph, dDome, dJawChitin, dTendons, dTeeth, dSaliva);
+
+  // Ribbed biomechanical neck coupling the Xenomorph cranium to the ant pronotum
+  float dNeck = sdRoundCone(pb, vec3(0.0, -0.26, 0.72), vec3(0.0, -0.32, 0.44), 0.145, 0.165);
+  if (dNeck < 0.05) {
+    dNeck += sin(pb.z * 62.0) * 0.007;
+  }
+  dTendons = smin(dTendons, dNeck, 0.025);
+
+  // -------------------------------------------------------
+  // B. ARMORED 3-SEGMENT ANT MESOSOMA (THORAX) + 4 DORSAL XENO PIPES
+  // -------------------------------------------------------
+  float thoraxBound = sdRoundBox(pb - vec3(0.0, -0.20, 0.02), vec3(0.68, 0.68, 0.96), 0.12);
+  float dThorax = max(thoraxBound, 0.05);
+  float dPipes  = dThorax;
+
+  if (thoraxBound < 0.08) {
+    // Pronotum (front collar shield), Mesonotum (high arched saddle), Propodeum (rear slope)
+    float pronotum  = sdEllipsoid(pb - vec3(0.0, -0.26, 0.36), vec3(0.28, 0.25, 0.32));
+    float mesonotum = sdEllipsoid(pb - vec3(0.0, -0.18, 0.00), vec3(0.25, 0.26, 0.30));
+    float propodeum = sdEllipsoid(pb - vec3(0.0, -0.36, -0.36), vec3(0.22, 0.21, 0.28));
+    float sternum   = sdRoundCone(pb, vec3(0.0, -0.44, 0.42), vec3(0.0, -0.48, -0.42), 0.19, 0.16);
+
+    dThorax = smin(smin(pronotum, mesonotum, 0.075), propodeum, 0.075);
+    dThorax = smin(dThorax, sternum, 0.08);
+
+    // Sculpted biomechanical thoracic ribs & dorsal carapace plates
+    float dorsalCrest = sdRoundCone(pb, vec3(0.0, -0.02, 0.32), vec3(0.0, -0.18, -0.40), 0.075, 0.042);
+    dThorax = smin(dThorax, dorsalCrest, 0.04);
+
+    // Coxal socket cowls along the ventral flanks for the 6 legs
+    float cxF = sdSphere(pbm - vec3(0.24, -0.46, 0.34), 0.105);
+    float cxM = sdSphere(pbm - vec3(0.25, -0.48, -0.02), 0.105);
+    float cxR = sdSphere(pbm - vec3(0.23, -0.50, -0.36), 0.105);
+    dThorax = smin(dThorax, min(cxF, min(cxM, cxR)), 0.035);
+
+    // 4 Iconic Xenomorph dorsal biomechanical exhaust pipes sweeping up from the thorax
+    vec3 p1A = vec3(0.11, -0.10, 0.22);
+    vec3 p1B = vec3(0.26, 0.26, -0.08);
+    float pipe1 = sdRoundCone(pbm, p1A, p1B, 0.048, 0.034);
+    float pipe1Rim = sdSphere(pbm - p1B, 0.042);
+    pipe1 = smax(min(pipe1, pipe1Rim), -sdSphere(pbm - (p1B + normalize(p1B - p1A) * 0.03), 0.026), 0.008);
+
+    vec3 p2A = vec3(0.13, -0.18, -0.08);
+    vec3 p2B = vec3(0.32, 0.16, -0.40);
+    float pipe2 = sdRoundCone(pbm, p2A, p2B, 0.044, 0.030);
+    float pipe2Rim = sdSphere(pbm - p2B, 0.038);
+    pipe2 = smax(min(pipe2, pipe2Rim), -sdSphere(pbm - (p2B + normalize(p2B - p2A) * 0.028), 0.022), 0.008);
+
+    dPipes = min(pipe1, pipe2);
+    if (dPipes < 0.05) {
+      dPipes += sin((pb.y - pb.z) * 58.0) * 0.0045;
+    }
+  }
+
+  // -------------------------------------------------------
+  // C. PINCHED ANT PETIOLE + OVERLAPPING ARMORED GASTER (CLEAN TAPERED ABDOMEN)
+  // -------------------------------------------------------
+  float gasterBound = sdRoundBox(pb - vec3(0.0, -0.32, -1.48), vec3(0.68, 0.72, 1.06), 0.10);
+  float dGaster   = max(gasterBound, 0.05);
+  float dMembrane = dGaster;
+
+  if (gasterBound < 0.08) {
+    float gPulse = sin(uBreath * 1.9 - 0.6) * 0.035;
+    vec3 pg = pb - vec3(0.0, -0.44, -0.62);
+    pg.yz = rot2(0.08 + gPulse) * pg.yz;
+
+    // Classic Formicidae dual-node pinched petiole waist
+    float node1 = sdEllipsoid(pg - vec3(0.0, 0.02, -0.08), vec3(0.095, 0.115, 0.10));
+    float node2 = sdEllipsoid(pg - vec3(0.0, 0.03, -0.24), vec3(0.115, 0.125, 0.105));
+    float petShaft = sdCapsule(pg, vec3(0.0, 0.0, 0.08), vec3(0.0, 0.02, -0.36), 0.068);
+    float dPetiole = smin(smin(node1, node2, 0.035), petShaft, 0.03);
+
+    // 5 Overlapping telescoping armored tergite plates forming a clean teardrop ant gaster
+    float gCore = sdEllipsoid(pg - vec3(0.0, 0.12, -0.96), vec3(0.49, 0.42, 0.72));
+    dMembrane = gCore + 0.028;
+
+    float plates = 10.0;
+    for (int i = 0; i < 5; i++) {
+      float fi = float(i);
+      float zc = -0.50 - fi * 0.255;
+      float rScale = sin((fi + 1.05) / 6.1 * 3.14159265);
+      float rx = 0.24 + 0.34 * rScale;
+      float ry = 0.21 + 0.28 * rScale;
+      float yc = 0.10 + 0.07 * rScale - fi * 0.025;
+      vec3 ps = pg - vec3(0.0, yc, zc);
+      ps.yz = rot2(-0.14) * ps.yz;
+      float seg = sdEllipsoid(ps, vec3(rx, ry, 0.195));
+      plates = min(plates, seg);
+    }
+    // Smooth tapered terminal tergite apex capping the abdomen cleanly (no stinger)
+    float gApex = sdEllipsoid(pg - vec3(0.0, -0.015, -1.62), vec3(0.16, 0.14, 0.17));
+    plates = smin(plates, gApex, 0.045);
+
+    // Dorsal biomechanical spine ridge along the gaster
+    float gSpine = sdRoundCone(pg, vec3(0.0, 0.44, -0.55), vec3(0.0, 0.18, -1.56), 0.055, 0.022);
+    if (gSpine < 0.06) gSpine += sin(pg.z * 38.0) * 0.008;
+    dGaster = smin(min(dPetiole, plates), gSpine, 0.035);
+
+    // Subtle biomech ribbed conduits curving along the gaster flanks
+    vec3 pgm = vec3(abs(pg.x), pg.y, pg.z);
+    float gConduit = sdRoundCone(pgm, vec3(0.28, -0.02, -0.56), vec3(0.22, -0.08, -1.48), 0.042, 0.026);
+    if (gConduit < 0.04) gConduit += sin(pg.z * 52.0) * 0.005;
+    dPipes = min(dPipes, gConduit);
+  }
+
+  // -------------------------------------------------------
+  // D. 6 ARTICULATED INSECT LEGS (ALTERNATING TRIPOD GAIT 2-BONE IK)
+  // -------------------------------------------------------
+  float legsBound = sdRoundBox(p - vec3(0.0, -0.62, -0.05), vec3(1.82, 0.92, 1.88), 0.12);
+  float dLegs = max(legsBound, 0.05);
+  float legJointMask = 0.0;
+
+  if (legsBound < 0.08) {
+    dLegs = 10.0;
+    float phW = uWalkPhase;
+    float wW  = uWalkWeight;
+
+    for (int sideI = 0; sideI < 2; sideI++) {
+      float side = (sideI == 0) ? 1.0 : -1.0;
+
+      for (int legI = 0; legI < 3; legI++) {
+        // Tripod Group A (phase 0): Front-R, Mid-L, Rear-R
+        // Tripod Group B (phase PI): Front-L, Mid-R, Rear-L
+        bool isGroupB = ((legI == 1) ? (side > 0.0) : (side < 0.0));
+        float phaseOff = isGroupB ? 3.14159265 : 0.0;
+
+        vec3 hipLocal;
+        vec3 footRest;
+        float L1, L2;
+        vec3 poleDir;
+
+        if (legI == 0) {
+          // Front pair: reaching forward past the Xenomorph jaws
+          hipLocal = vec3(side * 0.25, -0.46, 0.35);
+          footRest = vec3(side * 1.12, FLOOR_Y + 0.03, 1.18);
+          L1 = 0.78; L2 = 1.18;
+          poleDir = normalize(vec3(side * 0.55, 1.0, 0.45));
+        } else if (legI == 1) {
+          // Middle pair: wide lateral outriggers
+          hipLocal = vec3(side * 0.26, -0.48, -0.02);
+          footRest = vec3(side * 1.44, FLOOR_Y + 0.03, -0.04);
+          L1 = 0.84; L2 = 1.24;
+          poleDir = normalize(vec3(side * 0.65, 1.0, -0.05));
+        } else {
+          // Rear pair: long powerful sweeping hind legs
+          hipLocal = vec3(side * 0.24, -0.50, -0.36);
+          footRest = vec3(side * 1.22, FLOOR_Y + 0.03, -1.36);
+          L1 = 0.94; L2 = 1.38;
+          poleDir = normalize(vec3(side * 0.52, 1.0, -0.55));
+        }
+
+        vec3 hip = hipLocal + bodyOff;
+        float strideZ, strideY;
+        evalAntFootStride(phW + phaseOff, strideZ, strideY);
+
+        vec3 foot = footRest + vec3(0.0, strideY * wW, strideZ * wW);
+
+        // Tight per-leg bounding sphere check to keep 6 legs blazing fast
+        vec3 legMid = (hip + foot) * 0.5 + vec3(0.0, 0.25, 0.0);
+        float legB = length(p - legMid) - (L1 + L2) * 0.62;
+        if (legB > 0.08) {
+          dLegs = min(dLegs, legB);
+          continue;
+        }
+
+        vec3 knee = solveTwoBoneIK(hip, foot, L1, L2, poleDir);
+        vec3 ankle = mix(knee, foot, 0.78);
+        vec3 toeTip = foot + normalize(vec3(foot.x - hip.x, -0.15, foot.z - hip.z)) * 0.16;
+
+        float coxa  = sdSphere(p - hip, 0.082);
+        float femur = sdRoundCone(p, hip, knee, 0.068, 0.046);
+        float kBall = sdSphere(p - knee, 0.054);
+        float tibia = sdRoundCone(p, knee, ankle, 0.044, 0.024);
+        float tarsus = sdRoundCone(p, ankle, toeTip, 0.023, 0.008);
+
+        float oneLeg = smin(smin(coxa, femur, 0.022), kBall, 0.018);
+        oneLeg = smin(oneLeg, tibia, 0.016);
+        oneLeg = smin(oneLeg, tarsus, 0.014);
+
+        if (oneLeg < dLegs) {
+          dLegs = oneLeg;
+          legJointMask = 1.0 - smoothstep(0.04, 0.10, min(length(p - knee), length(p - hip)));
+        }
+      }
+    }
+  }
+
+  // -------------------------------------------------------
+  // E. MATERIAL ROUTING & COMPOSITING
+  // -------------------------------------------------------
+  float dChitinAll = min(min(dJawChitin, dThorax), dGaster);
+  float dConduits  = min(min(dTendons, dPipes), dMembrane);
+
+  float dMin = dChitinAll;
+  float matID = 2.0; // Armored Chitin
+  float extraA = 0.0;
+  float extraB = 0.0;
+
+  if (dDome < dMin) {
+    dMin = dDome;
+    matID = 1.0; // Mirror-Smooth Smoked-Obsidian Xenomorph Dome
+    extraA = 1.0;
+  }
+  if (dConduits < dMin) {
+    dMin = dConduits;
+    matID = 3.0; // Ribbed Biomech Conduits / Back Pipes / Tendons
+    extraA = (dPipes < dTendons) ? 1.0 : 0.3;
+  }
+  if (dLegs < dMin) {
+    dMin = dLegs;
+    matID = 6.0; // Articulated Insect Legs
+    extraA = legJointMask;
+  }
+  if (dTeeth < dMin) {
+    dMin = dTeeth;
+    matID = 4.0; // Chrome-Silver Xenomorph Teeth
+    extraA = 1.0;
+  }
+  if (dSaliva < dMin) {
+    dMin = dSaliva;
+    matID = 5.0; // Viscous Drooling Saliva
+    extraA = 0.0;
+  }
+
+  return vec4(dMin, matID, extraA, extraB);
+}
+
+float mapDist(vec3 p) {
+  return mapScene(p).x;
+}
+
+vec3 calcNormal(vec3 p) {
+  const vec2 e = vec2(1.0, -1.0) * 0.0018;
+  return normalize(
+    e.xyy * mapDist(p + e.xyy) +
+    e.yyx * mapDist(p + e.yyx) +
+    e.yxy * mapDist(p + e.yxy) +
+    e.xxx * mapDist(p + e.xxx)
+  );
+}
+
+// -------------------------------------------------------------------------
+// PROCEDURAL MICRO-BUMP HEIGHTS, CURVATURE, SHADOWS & AO
+// -------------------------------------------------------------------------
+float microHeight(vec3 p, float matID, float extraA) {
+  float h = 0.0;
+  if (matID < 2.5) {
+    // Armored insect chitin: fine pore dimples + subtle wear scratches
+    float pores = gyroid(p * 62.0) * 0.00042;
+    float grain = pow(ridgedNoise(p * 16.0), 5.0) * -0.00085;
+    h = pores + grain;
+  } else if (matID < 3.5) {
+    // Ribbed biomechanical conduits & tendons
+    float ribs = sin(p.z * 96.0 + p.y * 42.0 + gyroid(p * 18.0) * 1.1) * 0.00072;
+    float weave = gyroid(p * 44.0) * 0.00045;
+    h = ribs + weave;
+  } else if (matID > 5.5) {
+    // Insect leg cuticle: fine longitudinal striations & sensory bristle pits
+    float stria = sin(p.x * 84.0 + p.z * 84.0) * 0.00048;
+    float pits  = gyroid(p * 52.0) * 0.00042;
+    h = (stria + pits) * (1.0 - extraA * 0.65);
+  }
+  return h;
+}
+
+vec3 calcDetailedNormal(vec3 p, vec3 N, float matID, float extraA, float tDist) {
+  // Keep the smoked-glass Xenomorph cranial dome, mirror chrome teeth & drooling saliva completely smooth!
+  if (matID < 1.5 || (matID > 3.5 && matID < 5.5)) return N;
+
+  float distFade = 1.0 - smoothstep(2.2, 10.5, tDist);
+  if (distFade < 0.04) return N;
+
+  const float e = 0.0026;
+  float h0 = microHeight(p, matID, extraA);
+  vec3 grad = vec3(
+    microHeight(p + vec3(e, 0.0, 0.0), matID, extraA) - h0,
+    microHeight(p + vec3(0.0, e, 0.0), matID, extraA) - h0,
+    microHeight(p + vec3(0.0, 0.0, e), matID, extraA) - h0
+  ) / e;
+  grad -= N * dot(grad, N);
+  return normalize(N - grad * (0.42 * distFade));
+}
+
+float calcSoftShadow(vec3 ro, vec3 rd, float tMin, float tMax, float k) {
+  float res = 1.0;
+  float t = tMin;
+  for (int i = 0; i < 32; i++) {
+    float h = mapDist(ro + rd * t);
+    if (h < 0.0015) return 0.0;
+    res = min(res, k * h / t);
+    t += clamp(h, 0.03, 0.32);
+    if (t > tMax) break;
+  }
+  return clamp(res, 0.0, 1.0);
+}
+
+float calcAO(vec3 p, vec3 n) {
+  float occ = 0.0;
+  float sca = 1.0;
+  for (int i = 0; i < 5; i++) {
+    float h = 0.026 + 0.088 * float(i);
+    float d = mapDist(p + h * n);
+    occ += (h - d) * sca;
+    sca *= 0.68;
+  }
+  return clamp(1.0 - 1.55 * occ, 0.06, 1.0);
+}
+
+float calcCurvature(vec3 p, vec3 n) {
+  vec3 upRef = abs(n.y) > 0.92 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+  vec3 t1 = normalize(cross(upRef, n));
+  vec3 t2 = cross(n, t1);
+  const float e = 0.024;
+  float sumD =
+    mapDist(p + t1 * e) + mapDist(p - t1 * e) +
+    mapDist(p + t2 * e) + mapDist(p - t2 * e);
+  return clamp(sumD / (e * 1.15), -1.0, 1.0);
+}
+
+float calcSSSThickness(vec3 p, vec3 lDir) {
+  float d1 = mapDist(p + lDir * 0.14);
+  float d2 = mapDist(p + lDir * 0.34);
+  return clamp(1.0 - (d1 * 2.2 + d2 * 1.1), 0.0, 1.0);
+}
+
+// -------------------------------------------------------------------------
+// ENERGY-CONSERVING GGX PBR + MULTI-SOFTBOX STUDIO IBL
+// -------------------------------------------------------------------------
+vec3 fresnelSchlick(float cosTheta, vec3 F0) {
+  return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+}
+
+vec3 fresnelSchlickRoughness(float cosTheta, vec3 F0, float rough) {
+  return F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+}
+
+float distributionGGX(float NdotH, float rough) {
+  float a = rough * rough;
+  float a2 = a * a;
+  float d = (NdotH * NdotH) * (a2 - 1.0) + 1.0;
+  return a2 / max(3.14159265 * d * d, 1e-5);
+}
+
+float geometrySchlickGGX(float NdotX, float rough) {
+  float r = rough + 1.0;
+  float k = (r * r) / 8.0;
+  return NdotX / max(NdotX * (1.0 - k) + k, 1e-5);
+}
+
+vec3 sampleStudioEnv(
+  vec3 dir, float rough,
+  vec3 Lkey, vec3 Lrim,
+  vec3 keyCol, vec3 rimCol, vec3 fillCol, vec3 ambientCol, vec3 bgTint
+) {
+  float y = dir.y * 0.5 + 0.5;
+  vec3 env = mix(bgTint * 0.30, ambientCol * 1.50, smoothstep(0.18, 0.86, y));
+
+  float specFocus = mix(72.0, 3.0, rough);
+  float keyBox = pow(max(dot(dir, Lkey), 0.0), specFocus);
+  float rimBox = pow(max(dot(dir, Lrim), 0.0), specFocus * 0.72);
+
+  float stripEdge = mix(0.07, 0.44, rough);
+  float overheadStrip = (1.0 - smoothstep(0.05, 0.05 + stripEdge, abs(dir.x)))
+                      * smoothstep(0.32, 0.92, dir.y);
+  float sideCards = pow(1.0 - abs(dir.y), mix(14.0, 2.2, rough))
+                  * smoothstep(0.45, 0.95, abs(dir.x)) * 0.55;
+  float horizonGlint = exp(-abs(dir.y + 0.04) * mix(18.0, 3.5, rough)) * 0.16;
+
+  env += keyCol * keyBox * mix(1.22, 0.25, rough);
+  env += rimCol * rimBox * mix(1.08, 0.22, rough);
+  env += (keyCol * 0.44 + ambientCol * 0.9) * overheadStrip * mix(0.90, 0.22, rough);
+  env += (rimCol * 0.36 + fillCol * 0.65) * (sideCards + horizonGlint);
+  return env;
+}
+
+vec3 evalPBRLight(
+  vec3 N, vec3 V, vec3 L, vec3 lightCol,
+  vec3 albedo, float rough, float metallic, float specF0, float clearcoat, float coatRough,
+  float sssAmt, vec3 sssTint, float shadow, float thickness
+) {
+  vec3 H = normalize(V + L);
+  float NdotL = max(dot(N, L), 0.0);
+  float NdotV = max(dot(N, V), 0.001);
+  float NdotH = max(dot(N, H), 0.0);
+  float HdotV = max(dot(H, V), 0.0);
+
+  vec3 F0 = mix(vec3(specF0), albedo, metallic);
+  float D = distributionGGX(NdotH, rough);
+  float G = geometrySchlickGGX(NdotV, rough) * geometrySchlickGGX(NdotL, rough);
+  vec3  F = fresnelSchlick(HdotV, F0);
+
+  vec3 spec = (D * G * F) / max(4.0 * NdotV * NdotL, 0.001);
+  vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
+
+  float wrap = max((dot(N, L) + 0.30 * sssAmt) / (1.0 + 0.30 * sssAmt), 0.0);
+  vec3 diff = kD * (albedo / 3.14159265) * mix(vec3(NdotL), mix(vec3(NdotL), sssTint * wrap, 0.65), sssAmt);
+
+  float backScatter = pow(clamp(dot(V, -L + N * 0.32), 0.0, 1.0), 2.8) * thickness;
+  vec3 sss = sssTint * sssAmt * backScatter * 0.42 * (0.35 + 0.65 * shadow);
+
+  float Dc = distributionGGX(NdotH, coatRough);
+  float Fc = 0.04 + 0.96 * pow(clamp(1.0 - HdotV, 0.0, 1.0), 5.0);
+  float coatSpec = Dc * Fc * clearcoat * 0.46;
+  float coatAtten = 1.0 - Fc * clearcoat * 0.32;
+
+  return ((diff + spec) * coatAtten + vec3(coatSpec)) * lightCol * (0.04 + 0.96 * shadow) * max(NdotL, 0.04 * sssAmt) + sss * lightCol;
+}
+
+vec3 evalPBRIBL(
+  vec3 N, vec3 V,
+  vec3 albedo, float rough, float metallic, float specF0, float clearcoat, float coatRough, float sheen, vec3 sheenTint,
+  float ao, vec3 Lkey, vec3 Lrim,
+  vec3 keyCol, vec3 rimCol, vec3 fillCol, vec3 ambientCol, vec3 bgTint
+) {
+  float NdotV = max(dot(N, V), 0.001);
+  vec3 R = reflect(-V, N);
+  vec3 F0 = mix(vec3(specF0), albedo, metallic);
+  vec3 F  = fresnelSchlickRoughness(NdotV, F0, rough);
+  vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
+
+  float specOcc = clamp(pow(NdotV + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
+
+  vec3 irr = sampleStudioEnv(N, 0.92, Lkey, Lrim, keyCol, rimCol, fillCol, ambientCol, bgTint);
+  vec3 pre = sampleStudioEnv(R, rough, Lkey, Lrim, keyCol, rimCol, fillCol, ambientCol, bgTint);
+  vec3 coatEnv = sampleStudioEnv(R, coatRough, Lkey, Lrim, keyCol, rimCol, fillCol, ambientCol, bgTint);
+
+  vec3 diffIBL = kD * albedo * irr * ao * 0.90;
+  vec3 specIBL = pre * F * specOcc * mix(1.12, 0.44, rough);
+  float fCoat = 0.04 + 0.96 * pow(1.0 - NdotV, 5.0);
+  vec3 coatIBL = coatEnv * fCoat * clearcoat * specOcc * 0.85;
+
+  float rimSheen = pow(1.0 - NdotV, 3.4) * sheen * specOcc;
+  vec3 sheenCol = (rimCol * 0.34 + ambientCol * 0.56) * sheenTint * rimSheen;
+
+  return diffIBL + specIBL + coatIBL + sheenCol;
+}
+
+vec3 evalSporeDust(vec3 ro, vec3 rd, float maxT, vec3 tint) {
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < 6; i++) {
+    float t = 1.4 + float(i) * 1.1;
+    if (t >= maxT) break;
+    vec3 p = ro + rd * t;
+    p.y -= uTime * (0.08 + float(i) * 0.014);
+    p.x += sin(uTime * 0.42 + float(i) * 2.1 + p.z) * 0.14;
+    vec3 cell = floor(p * 1.55);
+    vec3 f = fract(p * 1.55) - 0.5;
+    vec3 rnd = hash33(cell) - 0.5;
+    float d = length(f - rnd * 0.52);
+    float mote = exp(-d * d * 520.0) * smoothstep(0.58, 0.95, hash31(cell + 19.3));
+    acc += tint * mote * (0.24 / (1.0 + 0.08 * t * t));
+  }
+  return acc;
+}
+
+vec3 encodeHDR(vec3 c) {
+  c = max(c, vec3(0.0));
+  return c / (1.0 + c);
+}
+
+// -------------------------------------------------------------------------
+// MAIN RAYMARCHING + MULTI-PBR + STUDIO LIGHTING ENTRYPOINT
+// -------------------------------------------------------------------------
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
+
+  // Camera Basis
+  vec3 ro = uCamPos;
+  vec3 fwd = normalize(uCamTarget - ro);
+  vec3 rgt = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+  vec3 up  = cross(rgt, fwd);
+  vec3 rd  = normalize(rgt * uv.x + up * uv.y + fwd * uFocal);
+
+  // Lighting Rigs
+  float az = uLightAngles.x;
+  float el = uLightAngles.y;
+  vec3 Lkey  = normalize(vec3(sin(az) * cos(el), sin(el), cos(az) * cos(el)));
+  vec3 Lrim  = normalize(vec3(-Lkey.x * 0.85 - 0.25, 0.48, -Lkey.z * 0.92));
+  vec3 Lfill = normalize(vec3(-Lkey.x * 0.55, -0.30, 0.65));
+
+  vec3 keyCol, rimCol, fillCol, ambientCol, bgTint;
+  if (uLightingPreset == 1) {
+    // Nostromo Bay
+    keyCol     = vec3(2.90, 2.22, 1.48);
+    rimCol     = vec3(1.15, 1.85, 2.40);
+    fillCol    = vec3(0.42, 0.34, 0.26);
+    ambientCol = vec3(0.09, 0.085, 0.08);
+    bgTint     = vec3(0.030, 0.026, 0.022);
+  } else if (uLightingPreset == 2) {
+    // Acid Breach
+    keyCol     = vec3(2.45, 2.65, 2.50);
+    rimCol     = vec3(1.55, 2.85, 0.65);
+    fillCol    = vec3(0.18, 0.34, 0.16);
+    ambientCol = vec3(0.055, 0.080, 0.060);
+    bgTint     = vec3(0.015, 0.024, 0.018);
+  } else if (uLightingPreset == 3) {
+    // Containment UV
+    keyCol     = vec3(1.85, 2.40, 3.00);
+    rimCol     = vec3(0.55, 2.55, 2.30);
+    fillCol    = vec3(0.28, 0.24, 0.56);
+    ambientCol = vec3(0.055, 0.078, 0.115);
+    bgTint     = vec3(0.014, 0.022, 0.034);
+  } else {
+    // 0. Hive Cold (Crisp surgical silver key + cool steel-blue rim)
+    keyCol     = vec3(2.85, 3.02, 3.25);
+    rimCol     = vec3(1.80, 2.25, 2.75);
+    fillCol    = vec3(0.36, 0.44, 0.54);
+    ambientCol = vec3(0.078, 0.092, 0.115);
+    bgTint     = vec3(0.016, 0.020, 0.028);
+  }
+
+  float bgGrad = smoothstep(-0.65, 0.78, uv.y);
+  vec3 col = mix(bgTint * 0.65, bgTint * 1.65, bgGrad);
+  col += rimCol * 0.022 * exp(-dot(uv - vec2(0.0, 0.05), uv - vec2(0.0, 0.05)) * 2.2);
+
+  float tFloor = (rd.y < -0.001) ? (FLOOR_Y - ro.y) / rd.y : -1.0;
+  float maxRayT = (tFloor > 0.0) ? min(tFloor, 26.0) : 26.0;
+
+  // Tight AABB Ray Culling around the entire 6-legged Xenomorph Ant
+  vec2 boxHit = intersectBox(ro, rd, vec3(-1.95, -1.39, -2.85), vec3(1.95, 1.38, 2.55));
+  bool didHitBody = false;
+  float tHit = 0.0;
+  vec4 hitInfo = vec4(10.0, 0.0, 0.0, 0.0);
+
+  if (boxHit.y > max(boxHit.x, 0.0)) {
+    float t = max(boxHit.x, 0.05);
+    float tEnd = min(boxHit.y, maxRayT);
+    for (int i = 0; i < 128; i++) {
+      vec3 p = ro + rd * t;
+      vec4 res = mapScene(p);
+      if (res.x < 0.0012 * (1.0 + 0.06 * t)) {
+        didHitBody = true;
+        tHit = t;
+        hitInfo = res;
+        break;
+      }
+      t += res.x * 0.82;
+      if (t > tEnd) break;
+    }
+  }
+
+  if (didHitBody) {
+    vec3 p = ro + rd * tHit;
+    vec3 V = -rd;
+    vec3 bodyP = toBodySpace(p);
+    vec3 headP = toHeadSpace(bodyP);
+    float matID  = hitInfo.y;
+    float extraA = hitInfo.z;
+
+    vec3 N0 = calcNormal(p);
+    vec3 N  = calcDetailedNormal(bodyP, N0, matID, extraA, tHit);
+
+    float ao = calcAO(p, N0);
+    float curv = calcCurvature(p, N0);
+    float edgeWear = smoothstep(0.07, 0.52, curv);
+    float cavity   = smoothstep(-0.04, -0.44, curv);
+    float shadowKey = calcSoftShadow(p + N0 * 0.014, Lkey, 0.025, 5.5, 9.5);
+    float thickness = calcSSSThickness(p, Lkey);
+
+    float n1 = fbm3(bodyP * 4.8);
+    float n2 = fbm3(bodyP * 14.0);
+    float nFine = fbm3(bodyP * 28.0);
+    vec2 cell = cellNoise3(bodyP * 12.0);
+    float NdotV = max(dot(N, V), 0.001);
+    vec3 oilTint = darkOilFilm(NdotV, n1 * 2.6 + bodyP.z * 1.4);
+
+    vec3 albedo    = vec3(0.02);
+    vec3 emissive  = vec3(0.0);
+    vec3 sssTint   = vec3(0.14, 0.22, 0.28);
+    vec3 sheenTint = vec3(0.85, 0.90, 1.0);
+    float rough    = 0.30;
+    float metallic = 0.0;
+    float specF0   = 0.04;
+    float clearcoat = 0.50;
+    float coatRough = 0.05;
+    float sheen    = 0.28;
+    float sssAmt   = 0.12;
+
+    if (matID < 1.5) {
+      // 1. MIRROR-SMOOTH SMOKED-OBSIDIAN XENOMORPH CRANIAL DOME (FLAWLESS GLASS CARAPACE + GHOST SKULL RIBS)
+      vec3 innerP = headP - V * 0.085;
+      float skullRibs = smoothstep(0.45, 0.88, sin(innerP.z * 22.0 - abs(innerP.x) * 12.0) * 0.5 + 0.5)
+                      * smoothstep(0.10, 0.56, innerP.y) * (1.0 - smoothstep(0.12, 0.25, abs(innerP.x)));
+      float orbGhost = (1.0 - smoothstep(0.04, 0.13, length(vec2(abs(innerP.x) - 0.078, innerP.y - 0.16))))
+                     * smoothstep(0.28, 0.58, innerP.z);
+
+      vec3 glassBlack = vec3(0.004, 0.006, 0.010);
+      vec3 boneGhost  = vec3(0.068, 0.075, 0.082);
+      albedo = mix(glassBlack, boneGhost, skullRibs * 0.34 * NdotV);
+      albedo = mix(albedo, vec3(0.002, 0.003, 0.004), orbGhost * 0.88);
+      albedo = mix(albedo, vec3(0.028, 0.034, 0.044), edgeWear * 0.28);
+
+      metallic  = 0.18;
+      specF0    = 0.095;
+      rough     = clamp(0.024 + (nFine - 0.5) * 0.012 + (1.0 - NdotV) * 0.015, 0.018, 0.052);
+      clearcoat = 1.0;
+      coatRough = 0.012;
+      sheen     = 0.36;
+      sheenTint = oilTint * 1.18;
+      sssAmt    = 0.16;
+      sssTint   = vec3(0.11, 0.16, 0.22);
+
+    } else if (matID < 2.5) {
+      // 2. ARMORED FORMICIDAE CHITIN (SATIN-MATTE EXOSKELETON, BURNISHED EDGE WEAR, OILED INTER-PLATE SEAMS)
+      float patchMacro = smoothstep(0.32, 0.72, fbm3(bodyP * 3.8 + vec3(3.1, -1.4, 2.2)));
+      float seamOil = clamp(cavity * 0.85 + (1.0 - ao) * 0.55, 0.0, 1.0);
+
+      vec3 abyssChitin  = vec3(0.007, 0.009, 0.013);
+      vec3 satinChitin  = vec3(0.026, 0.030, 0.038);
+      vec3 burnishEdge  = vec3(0.085, 0.095, 0.112);
+
+      albedo = mix(abyssChitin, satinChitin, smoothstep(0.24, 0.78, n1 * 0.65 + (1.0 - patchMacro) * 0.35));
+      albedo = mix(albedo, burnishEdge, edgeWear * (0.48 + 0.32 * n2));
+      albedo = mix(albedo, vec3(0.003, 0.004, 0.006), seamOil * 0.75);
+
+      metallic  = mix(0.16, 0.44, edgeWear * 0.65 + (1.0 - patchMacro) * 0.35) * (1.0 - seamOil * 0.55);
+      specF0    = mix(0.044, 0.078, edgeWear);
+      rough     = mix(0.46, 0.14, edgeWear * 0.55 + (1.0 - patchMacro) * 0.45) + (nFine - 0.5) * 0.09;
+      rough     = clamp(mix(rough, 0.075, seamOil * 0.82), 0.055, 0.56);
+      clearcoat = mix(0.28, 0.88, seamOil * 0.7 + edgeWear * 0.3);
+      coatRough = mix(0.075, 0.030, seamOil);
+      sheen     = mix(0.32, 0.14, edgeWear);
+      sheenTint = oilTint;
+      sssAmt    = 0.08;
+      sssTint   = vec3(0.10, 0.15, 0.22);
+
+    } else if (matID < 3.5) {
+      // 3. RIBBED BIOMECHANICAL CONDUITS, DORSAL PIPES, CHEEK TENDONS & MEMBRANES
+      float isPipe = smoothstep(0.5, 0.9, extraA);
+      vec3 gunmetal = mix(vec3(0.022, 0.026, 0.034), vec3(0.105, 0.118, 0.138), smoothstep(0.20, 0.85, ao) * (0.62 + 0.38 * edgeWear));
+      vec3 wetTendon = mix(vec3(0.012, 0.014, 0.019), vec3(0.048, 0.052, 0.062), n2 * ao + edgeWear * 0.35);
+
+      albedo = mix(wetTendon, gunmetal, isPipe);
+      albedo = mix(albedo, vec3(0.004, 0.005, 0.008), cavity * 0.72);
+
+      metallic  = mix(0.08, 0.74, isPipe) * (1.0 - cavity * 0.45);
+      specF0    = mix(0.058, 0.082, isPipe);
+      rough     = clamp(mix(0.14, 0.24 - edgeWear * 0.10, isPipe) + (nFine - 0.5) * 0.06, 0.06, 0.38);
+      clearcoat = mix(0.92, 0.45 + cavity * 0.45, isPipe);
+      coatRough = mix(0.032, 0.058, isPipe);
+      sheen     = mix(0.28, 0.12, isPipe);
+      sheenTint = oilTint;
+      sssAmt    = mix(0.22, 0.04, isPipe);
+      sssTint   = vec3(0.14, 0.20, 0.26);
+
+    } else if (matID < 4.5) {
+      // 4. MIRROR CHROME-SILVER XENOMORPH TEETH & INNER PHARYNGEAL FANGS
+      albedo = mix(vec3(0.42, 0.46, 0.52), vec3(0.84, 0.88, 0.94), smoothstep(0.12, 0.82, ao + edgeWear * 0.3));
+      metallic  = 0.96;
+      specF0    = 0.90;
+      rough     = clamp(0.075 + (1.0 - ao) * 0.10, 0.05, 0.22);
+      clearcoat = 0.85;
+      coatRough = 0.022;
+      sheen     = 0.0;
+      sssAmt    = 0.0;
+
+    } else if (matID < 5.5) {
+      // 5. VISCOUS DROOLING SALIVA STRANDS
+      albedo = vec3(0.06, 0.08, 0.09);
+      metallic  = 0.0;
+      specF0    = 0.075;
+      rough     = 0.025;
+      clearcoat = 1.0;
+      coatRough = 0.015;
+      sheen     = 0.25;
+      sheenTint = oilTint;
+      sssAmt    = 0.55;
+      sssTint   = vec3(0.32, 0.44, 0.48);
+
+    } else {
+      // 6. ARTICULATED HEXAPOD INSECT LEGS (COARSE MATTE CUTICLE, GLOSSY JOINT BALLS & WET FLOOR-SPLASHED TARSI)
+      float floorSplash = 1.0 - smoothstep(-1.34, -0.78, p.y + (n1 - 0.5) * 0.22);
+      float isJoint = clamp(extraA, 0.0, 1.0);
+
+      vec3 dryCuticle = mix(vec3(0.012, 0.014, 0.018), vec3(0.036, 0.040, 0.048), n2 * 0.65 + edgeWear * 0.45);
+      vec3 jointBall  = vec3(0.018, 0.022, 0.030);
+      albedo = mix(dryCuticle, jointBall, isJoint * 0.75);
+      albedo = mix(albedo, vec3(0.072, 0.080, 0.094), edgeWear * 0.40 * (1.0 - floorSplash));
+      albedo *= mix(1.0, 0.52, floorSplash);
+
+      metallic  = mix(0.06, 0.34, isJoint + edgeWear * 0.35) * (1.0 - floorSplash * 0.65);
+      specF0    = mix(0.028, 0.076, max(isJoint, floorSplash));
+      rough     = mix(0.62, 0.14, isJoint) + (nFine - 0.5) * 0.10;
+      rough     = clamp(mix(rough, 0.065, floorSplash), 0.055, 0.72);
+      clearcoat = mix(0.12, 0.92, max(isJoint * 0.75, floorSplash));
+      coatRough = mix(0.095, 0.025, floorSplash);
+      sheen     = mix(0.44, 0.22, max(isJoint, floorSplash));
+      sheenTint = mix(vec3(0.64, 0.70, 0.78), oilTint, max(isJoint, floorSplash));
+      sssAmt    = 0.08;
+      sssTint   = vec3(0.10, 0.14, 0.20);
+    }
+
+    // -------------------------------------------------------
+    // DIAGNOSTIC / AAA STUDIO RENDER MODES
+    // -------------------------------------------------------
+    if (uRenderMode == 1) {
+      vec3 clayAlb = vec3(0.56, 0.52, 0.48);
+      vec3 cLit = evalPBRLight(N, V, Lkey, vec3(1.9), clayAlb, 0.46, 0.0, 0.04, 0.04, 0.10, 0.10, vec3(0.5, 0.3, 0.2), shadowKey, thickness);
+      cLit += evalPBRLight(N, V, Lrim, vec3(1.1), clayAlb, 0.46, 0.0, 0.04, 0.04, 0.10, 0.0, vec3(0.0), 1.0, 0.5);
+      cLit += evalPBRIBL(N, V, clayAlb, 0.46, 0.0, 0.04, 0.04, 0.10, 0.06, vec3(1.0), ao, Lkey, Lrim, vec3(1.4), vec3(0.8), vec3(0.4), vec3(0.12, 0.13, 0.15), vec3(0.04));
+      col = cLit;
+    } else if (uRenderMode == 2) {
+      col = N * 0.5 + 0.5;
+    } else if (uRenderMode == 3) {
+      col = vec3(pow(ao, 1.2));
+    } else if (uRenderMode == 4) {
+      float back = pow(clamp(dot(V, -Lkey + N * 0.35), 0.0, 1.0), 2.5);
+      col = sssTint * sssAmt * (0.25 + 1.45 * back * thickness) * ao + emissive;
+    } else {
+      vec3 lit = vec3(0.0);
+      lit += evalPBRLight(N, V, Lkey, keyCol, albedo, rough, metallic, specF0, clearcoat, coatRough, sssAmt, sssTint, shadowKey, thickness);
+      lit += evalPBRLight(N, V, Lrim, rimCol, albedo, rough, metallic, specF0, clearcoat, coatRough, sssAmt * 0.8, sssTint, 1.0, thickness);
+      lit += evalPBRLight(N, V, Lfill, fillCol, albedo, rough, metallic, specF0, clearcoat * 0.5, coatRough, sssAmt * 0.4, sssTint, 1.0, 0.5);
+      lit += evalPBRIBL(N, V, albedo, rough, metallic, specF0, clearcoat, coatRough, sheen, sheenTint, ao, Lkey, Lrim, keyCol, rimCol, fillCol, ambientCol, bgTint);
+      lit += emissive;
+
+      float fog = 1.0 - exp(-0.008 * tHit * tHit);
+      col = mix(lit, bgTint * 1.05, clamp(fog, 0.0, 0.55));
+    }
+
+  } else if (tFloor > 0.0) {
+    // -------------------------------------------------------
+    // STRIDE-MATCHED WET INDUSTRIAL HIVE DECK FLOOR + PUDDLE REFLECTIONS
+    // -------------------------------------------------------
+    vec3 p = ro + rd * tFloor;
+    float radial = length(p.xz);
+    float fade = exp(-radial * radial * 0.032);
+
+    if (fade > 0.004) {
+      vec3 V = -rd;
+      vec2 fp = vec2(p.x, p.z + uFloorScroll);
+      float fN1 = fbm3(vec3(fp * 1.1, 2.3));
+      float fN2 = fbm3(vec3(fp * 5.2, 4.9));
+      float grit = gyroid(vec3(fp * 24.0, 1.4)) * 0.5 + 0.5;
+      float puddle = smoothstep(0.44, 0.58, fN1 + 0.14 - radial * 0.02);
+
+      vec2 tileF = abs(fract(fp * 0.55 + 0.5) - 0.5);
+      float tileSeam = (1.0 - smoothstep(0.004, 0.018, min(tileF.x, tileF.y))) * 0.70;
+      float grateDot = smoothstep(0.86, 0.96, sin(fp.x * 28.0) * sin(fp.y * 28.0)) * 0.25 * (1.0 - puddle);
+
+      vec2 grad = vec2(
+        fbm3(vec3((fp.x + 0.025) * 5.2, fp.y * 5.2, 1.0)) - fbm3(vec3((fp.x - 0.025) * 5.2, fp.y * 5.2, 1.0)),
+        fbm3(vec3(fp.x * 5.2, (fp.y + 0.025) * 5.2, 1.0)) - fbm3(vec3(fp.x * 5.2, (fp.y - 0.025) * 5.2, 1.0))
+      ) * (1.0 - puddle) * 0.22;
+      vec3 N = normalize(vec3(-grad.x, 1.0, -grad.y));
+
+      float aoFloor = (radial < 3.2) ? calcAO(p, vec3(0.0, 1.0, 0.0)) : 1.0;
+      float shFloor = (radial < 8.5) ? calcSoftShadow(p + vec3(0.0, 0.012, 0.0), Lkey, 0.03, 7.5, 9.0) : 1.0;
+
+      vec3 deckCol = mix(vec3(0.055, 0.064, 0.076), vec3(0.115, 0.125, 0.140), fN2 * 0.68 + grit * 0.32);
+      deckCol = mix(deckCol, vec3(0.014, 0.017, 0.022), clamp(tileSeam + grateDot, 0.0, 0.90));
+      deckCol *= mix(1.0, 0.44, puddle);
+
+      float fRough = mix(0.60, 0.048, puddle);
+      float fCoat  = puddle * 0.92;
+      vec3 floorOil = darkOilFilm(max(dot(N, V), 0.001), fN1 * 3.0);
+
+      vec3 floorLit;
+      if (uRenderMode == 1) {
+        floorLit = evalPBRLight(N, V, Lkey, vec3(1.4), vec3(0.32), 0.58, 0.0, 0.04, 0.02, 0.08, 0.0, vec3(0.0), shFloor, 0.0) + vec3(0.06) * aoFloor;
+      } else if (uRenderMode == 2) {
+        floorLit = N * 0.5 + 0.5;
+      } else if (uRenderMode == 3) {
+        floorLit = vec3(aoFloor * mix(0.55, 1.0, shFloor));
+      } else if (uRenderMode == 4) {
+        floorLit = vec3(0.01);
+      } else {
+        floorLit = evalPBRLight(N, V, Lkey, keyCol * 0.82, deckCol, fRough, 0.12 * (1.0 - puddle), mix(0.036, 0.062, puddle), fCoat, 0.04, 0.0, vec3(0.0), shFloor, 0.0);
+        floorLit += evalPBRLight(N, V, Lrim, rimCol * 0.65, deckCol, fRough, 0.12 * (1.0 - puddle), mix(0.036, 0.062, puddle), fCoat, 0.04, 0.0, vec3(0.0), 1.0, 0.0);
+        floorLit += evalPBRIBL(N, V, deckCol, fRough, 0.12 * (1.0 - puddle), mix(0.036, 0.062, puddle), fCoat, 0.04, puddle * 0.25, floorOil, aoFloor * mix(0.65, 1.0, shFloor), Lkey, Lrim, keyCol * 0.75, rimCol * 0.75, fillCol, ambientCol, bgTint);
+      }
+
+      col = mix(col, floorLit, fade);
+    }
+  }
+
+  // Subtle airborne hive mist motes in Beauty mode
+  if (uRenderMode == 0) {
+    float maxSporeT = didHitBody ? tHit : (tFloor > 0.0 ? tFloor : 9.0);
+    vec3 sporeTint = (uLightingPreset == 2) ? vec3(0.45, 1.15, 0.35) : keyCol * 0.45;
+    col += evalSporeDust(ro, rd, maxSporeT, sporeTint) * 0.65;
+  }
+
+  fragColor = vec4(encodeHDR(col), 1.0);
+}
+`;
+
+    // =========================================================================
+    // 3. FILMIC POST-PROCESSING FRAGMENT SHADER (BLOOM + ACES + VIGNETTE)
+    // =========================================================================
+    const POST_FS = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform sampler2D uSceneTex;
+uniform vec2 uTexelSize;
+uniform float uTime;
+
+vec3 decodeHDR(vec3 e) {
+  return e / max(1.0 - e, 0.004);
+}
+
+vec3 acesToneMap(vec3 x) {
+  const float a = 2.51;
+  const float b = 0.03;
+  const float c = 2.43;
+  const float d = 0.59;
+  const float e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+void main() {
+  vec2 px = uTexelSize;
+  vec2 centered = vUv - 0.5;
+  float r2 = dot(centered, centered);
+
+  vec2 caOff = centered * r2 * 0.0055;
+  float cR = decodeHDR(texture(uSceneTex, vUv + caOff).rgb).r;
+  float cG = decodeHDR(texture(uSceneTex, vUv).rgb).g;
+  float cB = decodeHDR(texture(uSceneTex, vUv - caOff).rgb).b;
+  vec3 centerCol = vec3(cR, cG, cB);
+
+  vec3 blur1 = (
+    decodeHDR(texture(uSceneTex, vUv + vec2(px.x, 0.0)).rgb) +
+    decodeHDR(texture(uSceneTex, vUv - vec2(px.x, 0.0)).rgb) +
+    decodeHDR(texture(uSceneTex, vUv + vec2(0.0, px.y)).rgb) +
+    decodeHDR(texture(uSceneTex, vUv - vec2(0.0, px.y)).rgb)
+  ) * 0.25;
+  vec3 col = centerCol + (centerCol - blur1) * 0.08;
+
+  vec3 bloom = vec3(0.0);
+  const float angles[8] = float[8](0.0, 0.785, 1.571, 2.356, 3.141, 3.927, 4.712, 5.498);
+  for (int i = 0; i < 8; i++) {
+    vec2 dir = vec2(cos(angles[i]), sin(angles[i]));
+    vec3 s1 = decodeHDR(texture(uSceneTex, vUv + dir * px * 5.0).rgb);
+    vec3 s2 = decodeHDR(texture(uSceneTex, vUv + dir * px * 12.0).rgb);
+    bloom += max(s1 - 0.90, 0.0) * 0.65 + max(s2 - 0.84, 0.0) * 0.35;
+  }
+  col += (bloom / 8.0) * 0.36;
+
+  col = acesToneMap(col * 1.08);
+  col = pow(col, vec3(1.0 / 2.2));
+  col = mix(col, smoothstep(0.0, 1.0, col), 0.14);
+  float vig = 1.0 - r2 * 0.56;
+  col *= clamp(vig, 0.38, 1.0);
+
+  float grain = (hash12(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) * 0.009;
+  col += grain;
+
+  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+
+    // =========================================================================
+    // 4. APPLICATION STATE, CAMERA SHOTS & STUDIO INTERACTION ENGINE
+    // =========================================================================
+    const CAMERA_SHOTS = {
+      full:   { label: 'HERO 3/4',  yaw: 0.82, pitch: 0.28, dist: 6.8, targetY: -0.42, targetZ: -0.18, focal: 1.85 },
+      head:   { label: 'XENO HEAD', yaw: 0.48, pitch: 0.12, dist: 3.1, targetY:  0.04, targetZ:  0.92, focal: 2.05 },
+      side:   { label: 'PROFILE',   yaw: 1.55, pitch: 0.14, dist: 6.9, targetY: -0.32, targetZ: -0.20, focal: 1.95 },
+      gaster: { label: 'GASTER',    yaw: 2.46, pitch: 0.24, dist: 4.9, targetY: -0.38, targetZ: -1.15, focal: 1.95 },
+      low:    { label: 'LOW JAWS',  yaw: 0.30, pitch: -0.04, dist: 3.9, targetY: -0.42, targetZ:  0.82, focal: 1.50 }
+    };
+
+    const DEFAULTS = {
+      yaw: CAMERA_SHOTS.full.yaw,
+      pitch: CAMERA_SHOTS.full.pitch,
+      dist: CAMERA_SHOTS.full.dist,
+      targetY: CAMERA_SHOTS.full.targetY,
+      targetZ: CAMERA_SHOTS.full.targetZ,
+      focal: CAMERA_SHOTS.full.focal,
+      lightAz: 0.78,
+      lightEl: 0.58,
+      renderMode: 0,
+      lightingPreset: 0,
+      walkCycle: true,
+      autoStrike: false,
+      animate: true,
+      turntable: false,
+      scale: 1.0,
+      dragLightMode: false
+    };
+
+    const state = {
+      ...DEFAULTS,
+      tYaw: DEFAULTS.yaw,
+      tPitch: DEFAULTS.pitch,
+      tDist: DEFAULTS.dist,
+      tTargetY: DEFAULTS.targetY,
+      tTargetZ: DEFAULTS.targetZ,
+      tFocal: DEFAULTS.focal,
+      tLightAz: DEFAULTS.lightAz,
+      tLightEl: DEFAULTS.lightEl,
+      breathTime: 0,
+      walkPhase: 0,
+      walkWeight: DEFAULTS.walkCycle ? 1.0 : 0.0,
+      floorScroll: 0,
+      strikeActive: false,
+      strikePhase: 0,
+      strikeWeight: 0,
+      autoStrikeTimer: 1.6,
+      time: 0,
+      smoothDt: 0.016,
+      panelOpen: window.innerWidth >= 640
+    };
+
+    let gl = null;
+    let marchProg = null;
+    let postProg = null;
+    let vao = null;
+    let fbo = null;
+    let fboTex = null;
+    let renderW = 1;
+    let renderH = 1;
+    let marchLoc = {};
+    let postLoc = {};
+
+    let lastFrameTime = performance.now();
+    let fpsAccum = 0;
+    let fpsFrames = 0;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function showBootError(msg) {
+      const status = document.getElementById('boot-status');
+      const box = document.getElementById('error-box');
+      if (status) status.textContent = 'WebGL2 Shader Pipeline Error';
+      if (box) {
+        box.textContent = msg;
+        box.classList.remove('hidden');
+      }
+    }
+
+    function compileShader(type, source) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, source);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(sh) || 'Unknown shader compile error';
+        gl.deleteShader(sh);
+        throw new Error(log);
+      }
+      return sh;
+    }
+
+    function createProgram(vsSrc, fsSrc) {
+      const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+      const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        const log = gl.getProgramInfoLog(prog) || 'Unknown program link error';
+        gl.deleteProgram(prog);
+        throw new Error(log);
+      }
+      return prog;
+    }
+
+    function setupFBO(w, h) {
+      if (fboTex) gl.deleteTexture(fboTex);
+      if (fbo) gl.deleteFramebuffer(fbo);
+
+      fboTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, fboTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+      fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+
+    function resizeViewport() {
+      const canvas = document.getElementById('gl-canvas');
+      if (!canvas || !gl) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = window.innerWidth;
+      const cssH = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(cssW * dpr));
+      canvas.height = Math.max(1, Math.floor(cssH * dpr));
+
+      const baseScale = (cssW < 640 ? 0.72 : 0.88) * state.scale;
+      renderW = Math.max(160, Math.floor(cssW * Math.min(dpr, 1.5) * baseScale));
+      renderH = Math.max(160, Math.floor(cssH * Math.min(dpr, 1.5) * baseScale));
+      setupFBO(renderW, renderH);
+
+      const resEl = document.getElementById('telemetry-res');
+      if (resEl) resEl.textContent = `${renderW}×${renderH}`;
+    }
+
+    function initWebGL() {
+      const canvas = document.getElementById('gl-canvas');
+      gl = canvas.getContext('webgl2', {
+        antialias: false,
+        alpha: false,
+        depth: false,
+        stencil: false,
+        powerPreference: 'high-performance'
+      });
+
+      if (!gl) {
+        showBootError('WebGL2 is not supported or is disabled in this browser.');
+        return false;
+      }
+
+      try {
+        marchProg = createProgram(FULLSCREEN_VS, RAYMARCH_FS);
+        postProg = createProgram(FULLSCREEN_VS, POST_FS);
+      } catch (err) {
+        showBootError(err.message);
+        return false;
+      }
+
+      vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+
+      const mNames = [
+        'uResolution', 'uTime', 'uCamPos', 'uCamTarget', 'uFocal',
+        'uLightAngles', 'uRenderMode', 'uLightingPreset',
+        'uBreath', 'uWalkPhase', 'uWalkWeight', 'uFloorScroll',
+        'uStrikePhase', 'uStrikeWeight'
+      ];
+      mNames.forEach(n => { marchLoc[n] = gl.getUniformLocation(marchProg, n); });
+
+      const pNames = ['uSceneTex', 'uTexelSize', 'uTime'];
+      pNames.forEach(n => { postLoc[n] = gl.getUniformLocation(postProg, n); });
+
+      resizeViewport();
+      return true;
+    }
+
+    // -------------------------------------------------------------------------
+    // CAMERA PRESETS, INTERACTION & STUDIO UI BINDINGS
+    // -------------------------------------------------------------------------
+    function triggerStrike(silent = false) {
+      if (!state.animate) state.animate = true;
+      state.strikeActive = true;
+      state.strikePhase = 0.0;
+      state.strikeWeight = 1.0;
+      if (!silent) showToast('Inner Pharyngeal Jaw Strike!');
+    }
+
+    function applyCameraShot(shotKey) {
+      const shot = CAMERA_SHOTS[shotKey];
+      if (!shot) return;
+      state.tYaw = shot.yaw;
+      state.tPitch = shot.pitch;
+      state.tDist = shot.dist;
+      state.tTargetY = shot.targetY;
+      state.tTargetZ = shot.targetZ;
+      state.tFocal = shot.focal;
+
+      const lbl = document.getElementById('lbl-cam-shot');
+      if (lbl) lbl.textContent = shot.label;
+
+      document.querySelectorAll('.shot-btn').forEach(btn => {
+        const active = btn.dataset.shot === shotKey;
+        btn.className = active
+          ? 'shot-btn rounded-lg py-1.5 text-[10px] font-medium bg-white/15 text-white shadow-sm'
+          : 'shot-btn rounded-lg py-1.5 text-[10px] font-medium text-zinc-400 hover:text-white';
+      });
+    }
+
+    function initInteractions() {
+      const canvas = document.getElementById('gl-canvas');
+      let dragging = false;
+      let dragMode = 'orbit';
+      let lastX = 0;
+      let lastY = 0;
+      let pinchDist = 0;
+      let lastTouchCenterY = 0;
+
+      canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+      canvas.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'touch') return;
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        if (e.button === 2 || e.shiftKey || state.dragLightMode) {
+          dragMode = 'light';
+        } else if (e.button === 1 || e.altKey) {
+          dragMode = 'pan';
+        } else {
+          dragMode = 'orbit';
+        }
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', e => {
+        if (!dragging || e.pointerType === 'touch') return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+
+        if (dragMode === 'light') {
+          state.tLightAz -= dx * 0.008;
+          state.tLightEl = Math.max(-0.20, Math.min(1.28, state.tLightEl - dy * 0.007));
+        } else if (dragMode === 'pan') {
+          state.tTargetY = Math.max(-1.15, Math.min(0.85, state.tTargetY + dy * 0.004 * (state.tDist / 4.0)));
+        } else {
+          state.tYaw -= dx * 0.0075;
+          state.tPitch = Math.max(-0.18, Math.min(1.18, state.tPitch + dy * 0.0065));
+        }
+      });
+
+      const endPointer = () => { dragging = false; };
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        state.tDist = Math.max(1.8, Math.min(12.5, state.tDist * (1 + e.deltaY * 0.001)));
+      }, { passive: false });
+
+      canvas.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) {
+          dragging = true;
+          dragMode = state.dragLightMode ? 'light' : 'orbit';
+          lastX = e.touches[0].clientX;
+          lastY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          dragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          pinchDist = Math.hypot(dx, dy);
+          lastTouchCenterY = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', e => {
+        if (e.touches.length === 1 && dragging) {
+          const dx = e.touches[0].clientX - lastX;
+          const dy = e.touches[0].clientY - lastY;
+          lastX = e.touches[0].clientX;
+          lastY = e.touches[0].clientY;
+          if (dragMode === 'light') {
+            state.tLightAz -= dx * 0.009;
+            state.tLightEl = Math.max(-0.20, Math.min(1.28, state.tLightEl - dy * 0.008));
+          } else {
+            state.tYaw -= dx * 0.0085;
+            state.tPitch = Math.max(-0.18, Math.min(1.18, state.tPitch + dy * 0.0075));
+          }
+        } else if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const nd = Math.hypot(dx, dy);
+          if (pinchDist > 0) {
+            state.tDist = Math.max(1.8, Math.min(12.5, state.tDist * (pinchDist / Math.max(nd, 1))));
+          }
+          pinchDist = nd;
+
+          const cy = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
+          const dcy = cy - lastTouchCenterY;
+          lastTouchCenterY = cy;
+          state.tTargetY = Math.max(-1.15, Math.min(0.85, state.tTargetY + dcy * 0.005 * (state.tDist / 4.0)));
+        }
+      }, { passive: true });
+
+      window.addEventListener('keydown', e => {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          triggerStrike(true);
+          return;
+        }
+        const map = { '1': 'full', '2': 'head', '3': 'side', '4': 'gaster', '5': 'low' };
+        if (map[e.key]) applyCameraShot(map[e.key]);
+      });
+    }
+
+    function initUI() {
+      const panel = document.getElementById('inspector-panel');
+      const syncPanelVisibility = () => {
+        if (state.panelOpen) {
+          panel.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4', 'sm:translate-x-6');
+        } else {
+          panel.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4', 'sm:translate-x-6');
+        }
+      };
+      syncPanelVisibility();
+
+      document.getElementById('btn-toggle-panel').addEventListener('click', () => {
+        state.panelOpen = !state.panelOpen;
+        syncPanelVisibility();
+      });
+
+      const btnLightDrag = document.getElementById('btn-light-drag');
+      const lightLabel = document.getElementById('light-mode-label');
+      btnLightDrag.addEventListener('click', () => {
+        state.dragLightMode = !state.dragLightMode;
+        lightLabel.textContent = state.dragLightMode ? 'Key Light' : 'Orbit';
+        btnLightDrag.classList.toggle('border-amber-400/50', state.dragLightMode);
+        btnLightDrag.classList.toggle('text-amber-200', state.dragLightMode);
+        showToast(state.dragLightMode ? 'Drag Mode: Rotate Key Light' : 'Drag Mode: Orbit Camera');
+      });
+
+      document.getElementById('btn-snapshot').addEventListener('click', () => {
+        renderFrame(0);
+        const canvas = document.getElementById('gl-canvas');
+        const link = document.createElement('a');
+        link.download = `xeno-formica-sdf-${Date.now()}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('High-Res Snapshot Saved');
+      });
+
+      document.querySelectorAll('.shot-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyCameraShot(btn.dataset.shot));
+      });
+
+      const modeNames = ['BEAUTY', 'CLAY', 'NORMALS', 'AO', 'SSS'];
+      const syncRenderModeUI = () => {
+        document.getElementById('lbl-render-mode').textContent = modeNames[state.renderMode];
+        document.getElementById('telemetry-mode').textContent = state.renderMode === 0 ? 'MULTI-PBR+IBL' : modeNames[state.renderMode];
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          const active = parseInt(btn.dataset.mode, 10) === state.renderMode;
+          btn.className = active
+            ? 'mode-btn rounded-lg py-1.5 text-[10px] font-medium bg-lime-600 text-white shadow-sm'
+            : 'mode-btn rounded-lg py-1.5 text-[10px] font-medium text-zinc-400 hover:text-white';
+        });
+      };
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.renderMode = parseInt(btn.dataset.mode, 10);
+          syncRenderModeUI();
+        });
+      });
+
+      const syncPresetUI = () => {
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+          const active = parseInt(btn.dataset.preset, 10) === state.lightingPreset;
+          btn.className = active
+            ? 'preset-btn btn-pill rounded-xl px-2.5 py-2 text-left text-[11px] font-medium border border-lime-500/50 bg-lime-500/15 text-lime-100'
+            : 'preset-btn btn-pill rounded-xl px-2.5 py-2 text-left text-[11px] font-medium border border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.07]';
+        });
+      };
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.lightingPreset = parseInt(btn.dataset.preset, 10);
+          syncPresetUI();
+        });
+      });
+
+      const btnStrikeQuick = document.getElementById('btn-strike-quick');
+      const btnStrike = document.getElementById('btn-strike');
+      const btnAutoStrike = document.getElementById('btn-autostrike');
+      const btnWalk = document.getElementById('btn-walk');
+      const btnAnim = document.getElementById('btn-anim');
+      const btnTurn = document.getElementById('btn-turntable');
+
+      const syncMotionButtons = () => {
+        btnAutoStrike.className = state.autoStrike
+          ? 'btn-pill rounded-xl px-2.5 py-2 text-[11px] font-medium border border-lime-500/45 bg-lime-500/15 text-lime-100 flex items-center justify-center gap-1.5'
+          : 'btn-pill rounded-xl px-2.5 py-2 text-[11px] font-medium border border-white/10 bg-white/[0.04] text-zinc-300 hover:text-white flex items-center justify-center gap-1.5';
+        btnAutoStrike.querySelector('span').className = state.autoStrike ? 'w-1.5 h-1.5 rounded-full bg-lime-400' : 'w-1.5 h-1.5 rounded-full bg-zinc-500';
+
+        btnWalk.className = state.walkCycle
+          ? 'btn-pill rounded-xl px-2 py-2 text-[11px] font-medium border border-lime-500/45 bg-lime-500/15 text-lime-100 flex items-center justify-center gap-1.5'
+          : 'btn-pill rounded-xl px-2 py-2 text-[11px] font-medium border border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
+        btnWalk.querySelector('span').className = state.walkCycle ? 'w-1.5 h-1.5 rounded-full bg-lime-400' : 'w-1.5 h-1.5 rounded-full bg-zinc-500';
+
+        btnAnim.className = state.animate
+          ? 'btn-pill rounded-xl px-2 py-2 text-[11px] font-medium border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 flex items-center justify-center gap-1.5'
+          : 'btn-pill rounded-xl px-2 py-2 text-[11px] font-medium border border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
+        btnAnim.querySelector('span').className = state.animate ? 'w-1.5 h-1.5 rounded-full bg-emerald-400' : 'w-1.5 h-1.5 rounded-full bg-zinc-500';
+
+        btnTurn.className = state.turntable
+          ? 'btn-pill rounded-xl px-2 py-2 text-[11px] font-medium border border-amber-500/40 bg-amber-500/15 text-amber-200 flex items-center justify-center gap-1.5'
+          : 'btn-pill rounded-xl px-2 py-2 text-[11px] font-medium border border-white/10 bg-white/[0.04] text-zinc-300 hover:text-white flex items-center justify-center gap-1.5';
+        btnTurn.querySelector('span').className = state.turntable ? 'w-1.5 h-1.5 rounded-full bg-amber-400' : 'w-1.5 h-1.5 rounded-full bg-zinc-500';
+      };
+
+      btnStrikeQuick.addEventListener('click', () => {
+        triggerStrike(true);
+        syncMotionButtons();
+      });
+      btnStrike.addEventListener('click', () => {
+        triggerStrike(false);
+        syncMotionButtons();
+      });
+      btnAutoStrike.addEventListener('click', () => {
+        state.autoStrike = !state.autoStrike;
+        if (state.autoStrike && !state.strikeActive) state.autoStrikeTimer = 0.25;
+        syncMotionButtons();
+        showToast(state.autoStrike ? 'Auto-Strike Enabled' : 'Auto-Strike Disabled');
+      });
+      btnWalk.addEventListener('click', () => {
+        state.walkCycle = !state.walkCycle;
+        syncMotionButtons();
+        showToast(state.walkCycle ? 'Tripod Skitter Active' : 'Idle Predator Stance');
+      });
+      btnAnim.addEventListener('click', () => {
+        state.animate = !state.animate;
+        syncMotionButtons();
+      });
+      btnTurn.addEventListener('click', () => {
+        state.turntable = !state.turntable;
+        syncMotionButtons();
+      });
+
+      const syncQualityUI = () => {
+        document.getElementById('lbl-quality').textContent = state.scale >= 1.3 ? 'ULTRA' : `${state.scale}x`;
+        document.querySelectorAll('.qual-btn').forEach(btn => {
+          const active = Math.abs(parseFloat(btn.dataset.scale) - state.scale) < 0.02;
+          btn.className = active
+            ? 'qual-btn rounded-lg py-1 font-mono-tech text-[10px] bg-white/15 text-white'
+            : 'qual-btn rounded-lg py-1 font-mono-tech text-[10px] text-zinc-400 hover:text-white';
+        });
+      };
+      document.querySelectorAll('.qual-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.scale = parseFloat(btn.dataset.scale);
+          syncQualityUI();
+          resizeViewport();
+        });
+      });
+
+      const lensMap = { '1.45': '35mm', '1.85': '55mm', '2.75': '90mm' };
+      const syncLensUI = () => {
+        document.querySelectorAll('.lens-btn').forEach(btn => {
+          const active = Math.abs(parseFloat(btn.dataset.fov) - state.tFocal) < 0.15;
+          btn.className = active
+            ? 'lens-btn rounded-lg py-1 font-mono-tech text-[10px] bg-white/15 text-white'
+            : 'lens-btn rounded-lg py-1 font-mono-tech text-[10px] text-zinc-400 hover:text-white';
+        });
+      };
+      document.querySelectorAll('.lens-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.tFocal = parseFloat(btn.dataset.fov);
+          document.getElementById('lbl-lens').textContent = lensMap[btn.dataset.fov] || '55mm';
+          syncLensUI();
+        });
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        Object.assign(state, {
+          ...DEFAULTS,
+          tYaw: DEFAULTS.yaw,
+          tPitch: DEFAULTS.pitch,
+          tDist: DEFAULTS.dist,
+          tTargetY: DEFAULTS.targetY,
+          tTargetZ: DEFAULTS.targetZ,
+          tFocal: DEFAULTS.focal,
+          tLightAz: DEFAULTS.lightAz,
+          tLightEl: DEFAULTS.lightEl,
+          strikeActive: false,
+          strikePhase: 0,
+          strikeWeight: 0,
+          autoStrikeTimer: 1.8
+        });
+        document.getElementById('lbl-lens').textContent = '55mm';
+        applyCameraShot('full');
+        syncRenderModeUI();
+        syncPresetUI();
+        syncMotionButtons();
+        syncQualityUI();
+        syncLensUI();
+        resizeViewport();
+        showToast('Xeno-Formica Rig Reset');
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // MAIN 2-PASS RENDER LOOP
+    // -------------------------------------------------------------------------
+    function renderFrame(dt) {
+      if (!gl || !marchProg || !postProg) return;
+
+      state.time += dt;
+      if (state.animate) state.breathTime += dt * 1.25;
+      if (state.turntable) state.tYaw += dt * 0.48;
+
+      const targetWalkW = (state.walkCycle && state.animate) ? 1.0 : 0.0;
+      state.walkWeight += (targetWalkW - state.walkWeight) * (1.0 - Math.exp(-dt * 7.0));
+      if (state.walkWeight > 0.002) {
+        const dPhase = dt * 6.4 * state.walkWeight;
+        state.walkPhase += dPhase;
+        state.floorScroll += dPhase * 0.19326; // Exact zero-slide match to evalAntFootStride
+      }
+
+      if (state.strikeActive && state.animate) {
+        state.strikePhase += dt * 1.32;
+        state.strikeWeight = 1.0;
+        if (state.strikePhase >= 1.0) {
+          state.strikePhase = 0.0;
+          state.strikeWeight = 0.0;
+          state.strikeActive = false;
+          state.autoStrikeTimer = 1.75;
+        }
+      } else if (state.autoStrike && state.animate) {
+        state.autoStrikeTimer -= dt;
+        if (state.autoStrikeTimer <= 0) {
+          triggerStrike(true);
+        }
+      }
+
+      const damp = 1.0 - Math.exp(-dt * 9.5);
+      state.yaw     += (state.tYaw - state.yaw) * damp;
+      state.pitch   += (state.tPitch - state.pitch) * damp;
+      state.dist    += (state.tDist - state.dist) * damp;
+      state.targetY += (state.tTargetY - state.targetY) * damp;
+      state.targetZ += (state.tTargetZ - state.targetZ) * damp;
+      state.focal   += (state.tFocal - state.focal) * damp;
+      state.lightAz += (state.tLightAz - state.lightAz) * damp;
+      state.lightEl += (state.tLightEl - state.lightEl) * damp;
+
+      const camX = Math.sin(state.yaw) * Math.cos(state.pitch) * state.dist;
+      const camY = state.targetY + Math.sin(state.pitch) * state.dist;
+      const camZ = state.targetZ + Math.cos(state.yaw) * Math.cos(state.pitch) * state.dist;
+
+      // PASS 1: Raymarch Xeno-Formica SDF PBR+IBL+SSS into Offscreen FBO
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.viewport(0, 0, renderW, renderH);
+      gl.useProgram(marchProg);
+      gl.bindVertexArray(vao);
+
+      gl.uniform2f(marchLoc.uResolution, renderW, renderH);
+      gl.uniform1f(marchLoc.uTime, state.time);
+      gl.uniform3f(marchLoc.uCamPos, camX, camY, camZ);
+      gl.uniform3f(marchLoc.uCamTarget, 0.0, state.targetY, state.targetZ);
+      gl.uniform1f(marchLoc.uFocal, state.focal);
+      gl.uniform2f(marchLoc.uLightAngles, state.lightAz, state.lightEl);
+      gl.uniform1i(marchLoc.uRenderMode, state.renderMode);
+      gl.uniform1i(marchLoc.uLightingPreset, state.lightingPreset);
+      gl.uniform1f(marchLoc.uBreath, state.breathTime);
+      gl.uniform1f(marchLoc.uWalkPhase, state.walkPhase);
+      gl.uniform1f(marchLoc.uWalkWeight, state.walkWeight);
+      gl.uniform1f(marchLoc.uFloorScroll, state.floorScroll);
+      gl.uniform1f(marchLoc.uStrikePhase, state.strikePhase);
+      gl.uniform1f(marchLoc.uStrikeWeight, state.strikeWeight);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // PASS 2: Filmic Bloom, ACES Tone Mapping & Lens Vignette to Screen
+      const canvas = document.getElementById('gl-canvas');
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.useProgram(postProg);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, fboTex);
+      gl.uniform1i(postLoc.uSceneTex, 0);
+      gl.uniform2f(postLoc.uTexelSize, 1.0 / renderW, 1.0 / renderH);
+      gl.uniform1f(postLoc.uTime, state.time);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    function animateLoop(now) {
+      const rawDt = Math.min((now - lastFrameTime) * 0.001, 0.05);
+      lastFrameTime = now;
+      state.smoothDt += (rawDt - state.smoothDt) * 0.35;
+
+      renderFrame(state.smoothDt);
+
+      fpsAccum += rawDt;
+      fpsFrames++;
+      if (fpsAccum >= 0.4) {
+        const fps = Math.round(fpsFrames / fpsAccum);
+        const fpsEl = document.getElementById('telemetry-fps');
+        if (fpsEl) {
+          fpsEl.textContent = `${fps} FPS`;
+          fpsEl.className = fps >= 45 ? 'text-emerald-400' : (fps >= 26 ? 'text-amber-400' : 'text-rose-400');
+        }
+        fpsAccum = 0;
+        fpsFrames = 0;
+      }
+
+      requestAnimationFrame(animateLoop);
+    }
+
+    window.onload = function () {
+      try {
+        if (!initWebGL()) return;
+        initInteractions();
+        initUI();
+        window.addEventListener('resize', resizeViewport);
+
+        renderFrame(0.016);
+        const overlay = document.getElementById('boot-overlay');
+        if (overlay) {
+          overlay.classList.add('opacity-0', 'pointer-events-none');
+          setTimeout(() => overlay.remove(), 550);
+        }
+
+        lastFrameTime = performance.now();
+        requestAnimationFrame(animateLoop);
+      } catch (err) {
+        showBootError(err && err.stack ? err.stack : String(err));
+      }
+    };
+  </script>
+</body>
+</html>
