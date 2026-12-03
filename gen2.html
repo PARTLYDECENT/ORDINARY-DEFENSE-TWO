@@ -479,6 +479,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="skybox.js?v=3"></script>
 <script src="menu-backrooms.js?v=2"></script>
 <script src="menu.js?v=2"></script>
 <script src="treegen3.js?v=1"></script>
@@ -580,7 +581,7 @@
   }
 
   const pbrCache = {};
-  function genPBR(kind, S = 256) {
+  function genPBR(kind, S = ['dirt', 'sand', 'snow', 'obsidian'].includes(kind) ? 384 : 256) {
     if (pbrCache[kind]) return pbrCache[kind];
     const H = new Float32Array(S * S);
     const A = new Uint8ClampedArray(S * S * 4);
@@ -591,6 +592,7 @@
       for (let x = 0; x < S; x++) {
         const u = x / S, v = y / S, i = y * S + x;
         const n = fbm(u * 8, v * 8, 8, 8), n2 = fbm(u * 32, v * 32, 32, 32);
+        const n3 = fbm(u * 96, v * 96, 96, 96);
         let h, r, g, b, ro, me;
 
         if (kind === 'metal') {
@@ -614,27 +616,40 @@
           const k = (0.42 + n * 0.4 + n2 * 0.15) * (m ? 0.62 : 1);
           r = k * 178; g = k * 168; b = k * 156; ro = 0.85 + n2 * 0.12; me = 0;
         } else if (kind === 'sand') {
-          const rip = Math.sin((u * 10 + n * 1.4) * Math.PI * 2) * 0.5 + 0.5;
-          h = rip * 0.55 + n * 0.3 + n2 * 0.15;
-          const k = 0.72 + rip * 0.18 + n * 0.14;
-          r = 216 * k; g = 178 * k; b = 122 * k; ro = 0.92; me = 0;
+          const rip = Math.sin((v * 22 + n * 1.6 + fbm(u * 4, v * 4, 4, 4) * 0.3) * Math.PI * 2) * 0.5 + 0.5;
+          const crossRipple = Math.sin((u * 42 + n2 * 2) * Math.PI * 2) * 0.5 + 0.5;
+          const fleck = hash(Math.floor(u * 96), Math.floor(v * 96));
+          h = rip * 0.38 + crossRipple * 0.08 + n * 0.28 + n2 * 0.18 + n3 * 0.08;
+          const k = 0.68 + rip * 0.2 + crossRipple * 0.07 + n3 * 0.1 - (fleck > 0.985 ? 0.16 : 0);
+          r = 216 * k; g = 176 * k; b = 120 * k;
+          ro = 0.82 + crossRipple * 0.12 + n3 * 0.04; me = 0;
         } else if (kind === 'snow') {
-          h = n * 0.65 + n2 * 0.35;
-          const k = 0.86 + n * 0.14;
-          r = 220 * k; g = 235 * k; b = 250 * k; ro = 0.65 + n2 * 0.2; me = 0.05;
+          const frost = fbm(u * 18, v * 18, 18, 18);
+          const iceVein = Math.abs(Math.sin((u * 13 + v * 19 + n2 * 1.8) * Math.PI * 2));
+          h = n * 0.34 + n2 * 0.26 + frost * 0.24 + n3 * 0.1 + (iceVein < 0.08 ? 0.06 : 0);
+          const k = 0.83 + frost * 0.12 + n3 * 0.06;
+          r = 215 * k; g = 232 * k; b = 250 * k;
+          ro = 0.48 + frost * 0.3 + (iceVein < 0.08 ? -0.12 : 0); me = 0.08 + frost * 0.08;
         } else if (kind === 'obsidian') {
-          const crack = Math.abs(fbm(u * 10, v * 10, 10, 10) - 0.5);
-          const lava = crack < 0.022 ? 1 : 0;
-          h = lava ? 0.05 : 0.5 + n * 0.35 + n2 * 0.15;
+          const broadCrack = Math.abs(fbm(u * 12, v * 12, 12, 12) - 0.5);
+          const fineCrack = Math.abs(fbm(u * 48, v * 48, 48, 48) - 0.5);
+          const crack = Math.min(broadCrack, fineCrack * 0.72);
+          const lava = crack < 0.014 ? 1 : 0;
+          h = lava ? 0.04 : 0.38 + n * 0.28 + n2 * 0.2 + n3 * 0.14;
           if (lava) { r = 255; g = 95; b = 18; ro = 0.4; me = 0; }
           else {
-            const k = 0.32 + n * 0.32 + n2 * 0.15;
-            r = 72 * k; g = 66 * k; b = 78 * k; ro = 0.72 + n2 * 0.2; me = 0.18;
+            const k = 0.3 + n * 0.28 + n2 * 0.16 + n3 * 0.14;
+            r = 72 * k; g = 66 * k; b = 78 * k; ro = 0.62 + n2 * 0.2 + n3 * 0.12; me = 0.22 + n3 * 0.12;
           }
         } else { // grass / dirt
-          h = n * 0.7 + n2 * 0.3;
-          const k = 0.58 + n * 0.52;
-          r = 86 * k + n2 * 18; g = 114 * k + n2 * 26; b = 56 * k; ro = 0.93; me = 0;
+          const damp = fbm(u * 20, v * 20, 20, 20);
+          const rootGrain = Math.abs(Math.sin((u * 29 + v * 17 + n2 * 1.6) * Math.PI * 2));
+          const pebble = hash(Math.floor(u * 72), Math.floor(v * 72)) > 0.965 ? 1 : 0;
+          h = n * 0.38 + n2 * 0.22 + damp * 0.2 + n3 * 0.14 + pebble * 0.06;
+          const k = 0.54 + damp * 0.38 + n3 * 0.2 - pebble * 0.13;
+          r = 78 * k + n2 * 13; g = 106 * k + n2 * 23; b = 53 * k + damp * 7;
+          if (rootGrain < 0.04) { r *= 0.72; g *= 0.78; b *= 0.68; }
+          ro = 0.82 + n3 * 0.15 + pebble * 0.03; me = 0;
         }
 
         H[i] = h;
@@ -643,7 +658,7 @@
       }
     }
 
-    const st = 7;
+    const st = 10;
     for (let y = 0; y < S; y++) {
       for (let x = 0; x < S; x++) {
         const i = y * S + x;
@@ -673,10 +688,14 @@
     const clone = t => { const c = t.clone(); c.needsUpdate = true; c.repeat.set(rx, ry); return c; };
     const a = clone(s.a); a.encoding = T.sRGBEncoding;
     const o2 = clone(s.o);
-    return new T.MeshStandardMaterial(Object.assign({
+    const material = new T.MeshStandardMaterial(Object.assign({
       map: a, normalMap: clone(s.n), roughnessMap: o2, metalnessMap: o2,
       roughness: 1, metalness: 1, color: tint
     }, extra));
+    if (['dirt', 'sand', 'snow', 'obsidian'].includes(kind)) {
+      material.normalScale.set(kind === 'sand' ? 0.72 : kind === 'snow' ? 0.95 : 1.3, kind === 'sand' ? 0.72 : kind === 'snow' ? 0.95 : 1.3);
+    }
+    return material;
   }
 
   /* =========================================================================
@@ -854,6 +873,7 @@
 
   const hemiLight = new T.HemisphereLight(0x9ec5ff, 0x3b352c, 0.4);
   scene.add(hemiLight);
+  const atmosphere = new window.BiomeSkybox(scene, sun, hemiLight);
 
   // Groups for clean level switching
   const worldGroup = new T.Group();
@@ -865,11 +885,12 @@
   scene.add(worldGroup, padGroup, towerGroup, enemyGroup, fxGroup);
   scene.add(routeGroup);
 
-  function setBiomeEnvironment(biome) {
+  function setBiomeEnvironment(biome, levelId = 0) {
     scene.background = new T.Color(biome.skyHex);
     scene.fog = new T.Fog(biome.fogHex, 28, 66);
     sun.color.setHex(biome.sunColor);
     sun.intensity = biome.sunIntensity;
+    atmosphere.setBiome(biome, levelId);
 
     const es = new T.Scene();
     const g = new T.SphereGeometry(12, 24, 12);
@@ -1958,29 +1979,40 @@
     return Math.abs(points[points.length - 1].x) <= 18 && Math.abs(points[points.length - 1].z) <= 18;
   }
 
+  function routeLength(points) {
+    let length = 0;
+    for (let i = 0; i < points.length - 1; i++) length += points[i].distanceTo(points[i + 1]);
+    return length;
+  }
+
   function makeEndlessRoute(level, sector) {
     const original = level.path.map(([x, z]) => new T.Vector3(x, 0, z));
-    if (sector === 0) return original;
-    let seed = (state.routeSeed ^ Math.imul(sector, 0x9e3779b1)) >>> 0;
+    const originalLength = routeLength(original);
+    let seed = (state.routeSeed ^ Math.imul(sector + 1, 0x9e3779b1)) >>> 0;
     const random = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
     };
-    for (let attempt = 0; attempt < 48; attempt++) {
-      const candidate = original.map(point => point.clone());
-      const segment = 1 + Math.floor(random() * (candidate.length - 3));
-      const a = candidate[segment], b = candidate[segment + 1];
-      const offset = (1 + Math.floor(random() * 3)) * (random() < 0.5 ? -1 : 1);
-      if (Math.abs(a.z - b.z) < 0.001) {
-        a.z += offset;
-        b.z += offset;
-      } else {
-        a.x += offset;
-        b.x += offset;
+    const variants = [];
+    for (let segment = 1; segment < original.length - 2; segment++) {
+      for (let offset = -6; offset <= 6; offset++) {
+        if (offset === 0) continue;
+        const candidate = original.map(point => point.clone());
+        const a = candidate[segment], b = candidate[segment + 1];
+        if (Math.abs(a.z - b.z) < 0.001) {
+          a.z += offset;
+          b.z += offset;
+        } else {
+          a.x += offset;
+          b.x += offset;
+        }
+        if (routeIsClear(candidate, level.pads)) variants.push({ points: candidate, length: routeLength(candidate) });
       }
-      if (routeIsClear(candidate, level.pads)) return candidate;
     }
-    return original;
+    if (!variants.length) return original;
+    const longer = variants.filter(variant => variant.length > originalLength + 0.5);
+    const pool = longer.length && random() < 0.72 ? longer : variants;
+    return pool[Math.floor(random() * pool.length)].points;
   }
 
   function buildRoute(level, points, sector = 0) {
@@ -2032,7 +2064,7 @@
     }
   }
 
-  function buildWorld(level) {
+  function buildWorld(level, routePoints = null) {
     clearGroup(worldGroup);
     clearRouteVisuals();
     clearGroup(padGroup);
@@ -2044,7 +2076,7 @@
     activeFlameShaders.length = 0;
 
     const biome = BIOMES[level.biome];
-    setBiomeEnvironment(biome);
+    setBiomeEnvironment(biome, level.id);
 
     // Ground
     const ground = new T.Mesh(
@@ -2056,7 +2088,7 @@
     worldGroup.add(ground);
 
     // Path waypoints and biome hazard zones
-    const pts = level.path.map(([x, z]) => new T.Vector3(x, 0, z));
+    const pts = routePoints || level.path.map(([x, z]) => new T.Vector3(x, 0, z));
     buildRoute(level, pts);
 
     // Spawn Portal & Exit Bastion Gate
@@ -2830,7 +2862,7 @@
     state.autoWaveTimer = 0;
     selectTower(null);
 
-    buildWorld(lvl);
+    buildWorld(lvl, makeEndlessRoute(lvl, 0));
     resetCamera();
 
     // Place a complimentary starter Flamethrower on the first pad in Sandbox or Level 1 Campaign?
@@ -2850,6 +2882,31 @@
     const stepEl = document.getElementById('cmdStep');
     const liveEl = document.getElementById('cmdLiveTag');
     let steps = [], idx = 0, timer = null, active = false;
+    let availableVoices = 'speechSynthesis' in window ? window.speechSynthesis.getVoices() : [];
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.addEventListener('voiceschanged', () => {
+        availableVoices = window.speechSynthesis.getVoices();
+      });
+    }
+
+    function preferredEnglishVoice() {
+      const currentVoices = window.speechSynthesis.getVoices();
+      if (currentVoices.length) availableVoices = currentVoices;
+      return availableVoices
+        .filter(voice => /^en([_-]|$)/i.test(voice.lang))
+        .map(voice => {
+          const name = voice.name.toLowerCase();
+          let score = voice.lang.toLowerCase().startsWith('en-us') ? 12 : 5;
+          if (/natural|neural|premium/.test(name)) score += 100;
+          if (/online/.test(name)) score += 35;
+          if (/google.*english|english.*google/.test(name)) score += 30;
+          if (/microsoft.*(aria|jenny|guy|sara|ryan)/.test(name)) score += 25;
+          if (voice.default) score += 3;
+          return { voice, score };
+        })
+        .sort((a, b) => b.score - a.score)[0]?.voice || null;
+    }
 
     function stopSpeech() {
       clearTimeout(timer);
@@ -2878,8 +2935,9 @@
 
       if ('speechSynthesis' in window && Sound.enabled) {
         const utt = new SpeechSynthesisUtterance(line);
-        utt.rate = 1.04;
-        utt.pitch = 0.94;
+        utt.voice = preferredEnglishVoice();
+        utt.rate = 0.96;
+        utt.pitch = 0.98;
         liveEl.textContent = '🔊 SPEAKING';
         utt.onend = () => {
           liveEl.textContent = '● COMMS';
@@ -3313,6 +3371,7 @@
       orb.th += rawDt * 0.14;
     }
     if (window.TreeGen3) window.TreeGen3.updateWind(now * 0.001);
+    atmosphere.update(rawDt, cam);
 
     if (state.baseCrystal) {
       state.baseCrystal.rotation.y += rawDt * 1.1;
