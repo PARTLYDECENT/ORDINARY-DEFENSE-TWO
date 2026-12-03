@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-black select-none">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARES-3: Ultra-Realistic Mars Surface Simulator</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        mars: {
+                            red: '#cc4e29',
+                            rust: '#a83214',
+                            dark: '#140603',
+                            dust: '#e27244',
+                            sand: '#e89868',
+                            cyan: '#00f0ff'
+                        }
+                    },
+                    fontFamily: {
+                        mono: ['Courier New', 'monospace'],
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Three.js & Simplex Noise -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/simplex-noise/2.4.0/simplex-noise.min.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050202;
+            color: #e2e8f0;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        #webgl-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .hud-glass {
+            background: rgba(18, 9, 6, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(226, 114, 68, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.7);
+        }
+
+        .hud-btn {
+            background: rgba(226, 114, 68, 0.15);
+            border: 1px solid rgba(226, 114, 68, 0.4);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .hud-btn:hover {
+            background: rgba(226, 114, 68, 0.35);
+            border-color: rgba(255, 140, 90, 0.9);
+            box-shadow: 0 0 15px rgba(226, 114, 68, 0.4);
+        }
+
+        .hud-btn.active {
+            background: rgba(0, 240, 255, 0.2);
+            border-color: #00f0ff;
+            color: #00f0ff;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.4);
+        }
+
+        /* Post-processing filter simulation overlays */
+        .thermal-mode canvas {
+            filter: hue-rotate(180deg) invert(0.95) contrast(1.8) saturate(2.5);
+        }
+
+        .mineral-mode canvas {
+            filter: contrast(2.2) saturate(3.5) sepia(0.6) hue-rotate(300deg);
+        }
+
+        .lidar-mode canvas {
+            filter: invert(0.85) hue-rotate(120deg) contrast(2.5);
+        }
+
+        /* Target Reticle Pulsing */
+        @keyframes reticleSpin {
+            0% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+            50% { transform: translate(-50%, -50%) rotate(180deg) scale(1.08); }
+            100% { transform: translate(-50%, -50%) rotate(360deg) scale(1); }
+        }
+
+        .reticle-anim {
+            animation: reticleSpin 12s linear infinite;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(226, 114, 68, 0.6);
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="h-full overflow-hidden">
+
+    <div id="canvas-container">
+        <canvas id="webgl-canvas"></canvas>
+
+        <!-- Primary HUD Overlay -->
+        <div id="hud-overlay" class="absolute inset-0 pointer-events-none flex flex-col justify-between p-4 md:p-6 z-10">
+
+            <!-- Top Header Bar -->
+            <div class="flex flex-wrap justify-between items-start gap-4 pointer-events-auto">
+                <!-- Mission Telemetry Header -->
+                <div class="hud-glass rounded-xl p-4 flex items-center gap-4 max-w-lg">
+                    <div class="relative flex items-center justify-center w-12 h-12 rounded-lg bg-mars-rust/40 border border-mars-dust text-mars-dust shadow-lg">
+                        <i class="fa-solid fa-robot text-2xl"></i>
+                        <span class="absolute -top-1 -right-1 flex h-3 w-3">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-3 w-3 bg-cyan-500"></span>
+                        </span>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="font-bold text-lg tracking-wider text-white uppercase">VALLES MARINERIS ABYSS</h1>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-mars-dust/20 border border-mars-dust/40 text-mars-dust font-mono">TRENCH OUTPOST SECTOR 7</span>
+                        </div>
+                        <p class="text-xs text-slate-300 font-mono" id="nav-mode-display">TRACKED ROVER // CHASSIS TREAD DRIVE CAM (3RD PERSON)</p>
+                    </div>
+                </div>
+
+                <!-- Camera / View Mode Switcher & Light Grid Toggle -->
+                <div class="hud-glass rounded-xl p-2 flex items-center gap-2">
+                    <button id="view-third-person" class="hud-btn active px-3 py-2 rounded-lg text-xs font-semibold uppercase flex items-center gap-2 text-white">
+                        <i class="fa-solid fa-truck-monster"></i> 3rd Person Rover
+                    </button>
+                    <button id="view-mastcam" class="hud-btn px-3 py-2 rounded-lg text-xs font-semibold uppercase flex items-center gap-2 text-white">
+                        <i class="fa-solid fa-eye"></i> MastCam
+                    </button>
+                    <button id="view-drone" class="hud-btn px-3 py-2 rounded-lg text-xs font-semibold uppercase flex items-center gap-2 text-white">
+                        <i class="fa-solid fa-helicopter"></i> Drone
+                    </button>
+                    <button id="view-freecam" class="hud-btn px-3 py-2 rounded-lg text-xs font-semibold uppercase flex items-center gap-2 text-white">
+                        <i class="fa-solid fa-camera-rotate"></i> Free Cam
+                    </button>
+                    <button id="btn-toggle-lights" class="hud-btn active px-3 py-2 rounded-lg text-xs font-semibold uppercase flex items-center gap-2 text-amber-300 border-amber-400">
+                        <i class="fa-solid fa-lightbulb"></i> Light Posts ON
+                    </button>
+                </div>
+            </div>
+
+            <!-- Center Target Reticle for Laser Spectroscopy -->
+            <div id="center-reticle" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none hidden">
+                <div class="w-20 h-20 border border-cyan-500/40 rounded-full flex items-center justify-center reticle-anim relative">
+                    <div class="w-10 h-10 border border-dashed border-cyan-400/60 rounded-full"></div>
+                    <div class="absolute w-full h-[1px] bg-cyan-500/30"></div>
+                    <div class="absolute h-full w-[1px] bg-cyan-500/30"></div>
+                </div>
+                <div class="w-2 h-2 bg-cyan-400 rounded-full absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 shadow-[0_0_10px_#00f0ff]"></div>
+                <div class="text-[10px] text-cyan-400 font-mono text-center mt-3 bg-black/70 px-2 py-1 rounded border border-cyan-500/40 shadow-lg tracking-wider">
+                    TARGET LASER DISCHARGE READY
+                </div>
+            </div>
+
+            <!-- Left Sidebar: Real-time Telemetry, Optics & Web Audio -->
+            <div class="absolute left-6 top-24 bottom-20 w-64 pointer-events-auto flex flex-col justify-start gap-3 hidden md:flex">
+                
+                <!-- Telemetry Glass Box with Collapse Header -->
+                <div class="hud-glass rounded-xl p-3 text-xs font-mono space-y-2.5 transition-all">
+                    <div id="hdr-telemetry" class="text-mars-dust font-bold tracking-widest border-b border-mars-dust/30 pb-1 flex justify-between items-center cursor-pointer select-none hover:text-white">
+                        <span class="flex items-center gap-1.5">
+                            <i class="fa-solid fa-gauge-high text-cyan-400"></i> ROVER TELEMETRY
+                        </span>
+                        <button title="Collapse/Expand"><i id="icon-telemetry" class="fa-solid fa-chevron-up text-xs text-slate-400"></i></button>
+                    </div>
+                    <div id="body-telemetry" class="grid grid-cols-2 gap-2 text-slate-300">
+                        <div>
+                            <div class="text-[9px] text-slate-400">COORDINATES</div>
+                            <div id="telemetry-coords" class="font-bold text-white text-[11px]">13.9°S 59.2°W</div>
+                        </div>
+                        <div>
+                            <div class="text-[9px] text-slate-400">ELEVATION</div>
+                            <div id="telemetry-alt" class="font-bold text-cyan-400 text-[11px]">-7,120 M</div>
+                        </div>
+                        <div>
+                            <div class="text-[9px] text-slate-400">SOL TIME</div>
+                            <div id="telemetry-time" class="font-bold text-white text-[11px]">17:20 SOL 1042</div>
+                        </div>
+                        <div>
+                            <div class="text-[9px] text-slate-400">SURFACE TEMP</div>
+                            <div id="telemetry-temp" class="font-bold text-amber-400 text-[11px]">-48 °C</div>
+                        </div>
+                        <div>
+                            <div class="text-[9px] text-slate-400">ATM PRESSURE</div>
+                            <div id="telemetry-press" class="font-bold text-white text-[11px]">610 Pa</div>
+                        </div>
+                        <div>
+                            <div class="text-[9px] text-slate-400">ROVER SPEED</div>
+                            <div id="telemetry-speed" class="font-bold text-mars-dust text-[11px]">0.0 m/s</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Multi-Spectral Optical Sensors with Collapse Header -->
+                <div class="hud-glass rounded-xl p-3 font-mono space-y-2 transition-all">
+                    <div id="hdr-optics" class="text-[11px] text-slate-300 uppercase tracking-wider font-semibold flex justify-between items-center cursor-pointer select-none hover:text-white">
+                        <span class="flex items-center gap-1.5">
+                            <i class="fa-solid fa-sliders text-cyan-400"></i> Camera Optics
+                        </span>
+                        <button title="Collapse/Expand"><i id="icon-optics" class="fa-solid fa-chevron-up text-xs text-slate-400"></i></button>
+                    </div>
+                    <div id="body-optics" class="grid grid-cols-2 gap-1.5">
+                        <button id="filter-rgb" class="hud-btn active p-2 rounded text-[10px] font-bold text-left text-white">RGB Natural</button>
+                        <button id="filter-thermal" class="hud-btn p-2 rounded text-[10px] font-bold text-left text-white">Thermal IR</button>
+                        <button id="filter-mineral" class="hud-btn p-2 rounded text-[10px] font-bold text-left text-white">Mineral Comp</button>
+                        <button id="filter-lidar" class="hud-btn p-2 rounded text-[10px] font-bold text-left text-white">LIDAR Depth</button>
+                    </div>
+                </div>
+
+                <!-- Web Audio Wind Synthesizer -->
+                <div class="hud-glass rounded-xl p-3 font-mono">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs text-slate-200 font-bold"><i class="fa-solid fa-wind text-cyan-400 mr-1.5"></i> Martian Winds</span>
+                        <button id="btn-audio-toggle" class="text-xs text-cyan-400 hover:text-cyan-300 transition">
+                            <i class="fa-solid fa-volume-xmark"></i> Sound OFF
+                        </button>
+                    </div>
+                    <input id="slider-volume" type="range" min="0" max="1" step="0.05" value="0.4" class="w-full accent-cyan-400 h-1 rounded bg-slate-800 cursor-pointer">
+                </div>
+            </div>
+
+            <!-- Right Sidebar: AI Laser Geology Specialist with Collapse Toggle -->
+            <div class="absolute right-6 top-24 bottom-20 w-80 pointer-events-auto flex flex-col justify-end gap-3">
+
+                <!-- Gemini AI Geologist & SuperCam Laser Analyst -->
+                <div class="hud-glass rounded-xl p-4 flex-1 flex flex-col justify-between font-mono text-xs overflow-hidden transition-all max-h-[75vh]">
+                    <div id="hdr-ai" class="text-cyan-400 font-bold tracking-widest border-b border-cyan-500/30 pb-2 flex justify-between items-center cursor-pointer select-none hover:text-cyan-300">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-atom text-cyan-400"></i> SUPERCAM LASER AI
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[9px] px-2 py-0.5 rounded bg-cyan-950 border border-cyan-500/40 text-cyan-300">GEMINI 3 FLASH</span>
+                            <button title="Collapse/Expand"><i id="icon-ai" class="fa-solid fa-chevron-up text-xs text-slate-400"></i></button>
+                        </div>
+                    </div>
+
+                    <div id="body-ai" class="flex-1 flex flex-col justify-between overflow-hidden mt-3">
+                        <!-- AI Log Console -->
+                        <div id="ai-chat-box" class="mb-3 flex-1 overflow-y-auto space-y-3 pr-1 text-[11px] leading-relaxed text-slate-300 max-h-[420px]">
+                            <div class="bg-slate-900/90 p-2.5 rounded-lg border border-slate-700/60 shadow">
+                                <span class="text-cyan-400 font-bold">[AI SPECIALIST]:</span> Welcome Commander. Driving tracked rover in Valles Marineris canyon. Click <strong class="text-amber-400">"Fire SuperCam Laser"</strong> to analyze rock strata or enter queries.
+                            </div>
+                        </div>
+
+                        <!-- Laser Action Buttons & Manual Prompt Entry -->
+                        <div class="space-y-2">
+                            <button id="btn-fire-laser" class="w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold py-2.5 rounded-lg text-xs shadow-lg shadow-cyan-500/20 border border-cyan-400/50 flex items-center justify-center gap-2 transition active:scale-95">
+                                <i class="fa-solid fa-bolt text-amber-300 text-sm"></i> FIRE SUPERCAM LASER ON TARGET
+                            </button>
+                            <div class="relative flex items-center">
+                                <input id="ai-input" type="text" placeholder="Ask AI about rocks, atmosphere, soil..." class="w-full bg-black/80 border border-slate-700 rounded-lg px-3 py-2 pr-8 text-xs text-white focus:outline-none focus:border-cyan-500">
+                                <button id="ai-send-btn" class="absolute right-2 text-cyan-400 hover:text-white">
+                                    <i class="fa-solid fa-paper-plane"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Bottom HUD Hints & Touch Controls -->
+            <div id="bottom-bar" class="pointer-events-auto flex flex-col items-center gap-2">
+                <div class="hud-glass px-6 py-2 rounded-xl text-xs font-mono flex items-center gap-6 shadow-2xl">
+                    <span class="text-slate-300"><strong class="text-cyan-400">WASD / ARROWS</strong> Drive Rover</span>
+                    <span class="text-slate-300"><strong class="text-cyan-400">SPACE</strong> Fire Laser / Fly Drone</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Global State Management
+        const STATE = {
+            viewMode: 'third-person', // Defaulting to 3rd person vehicle drive camera
+            sunAngle: 125, // 0 to 360
+            dustOpacity: 0.2,
+            audioEnabled: false,
+            roverPos: new THREE.Vector3(0, 0, 0),
+            roverRot: 0,
+            roverSpeed: 0,
+            leftTrackDist: 0,
+            rightTrackDist: 0,
+            chassisPitch: 0,
+            chassisRoll: 0,
+            dronePos: new THREE.Vector3(2, 8, 2),
+            droneAltitude: 8,
+            keys: {},
+            lastLaserTime: 0,
+            lightPostsOn: true,
+            treadOffset: 0
+        };
+
+        const canvas = document.getElementById('webgl-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.35;
+
+        const scene = new THREE.Scene();
+        const simplex = new SimplexNoise();
+
+        // Cameras
+        const cameraMastcam = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const cameraThirdPerson = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const cameraDrone = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const cameraFree = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        cameraFree.position.set(0, 25, 35);
+
+        const freeControls = new THREE.OrbitControls(cameraFree, renderer.domElement);
+        freeControls.enableDamping = true;
+        freeControls.dampingFactor = 0.05;
+        freeControls.enabled = false;
+
+        class MarsAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.windGain = null;
+                this.windFilter = null;
+                this.motorGain = null;
+                this.motorOsc = null;
+                this.isInitialized = false;
+            }
+
+            init() {
+                if (this.isInitialized) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+
+                const bufferSize = this.ctx.sampleRate * 2;
+                const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const output = noiseBuffer.getChannelData(0);
+                let lastOut = 0.0;
+                for (let i = 0; i < bufferSize; i++) {
+                    const white = Math.random() * 2 - 1;
+                    output[i] = (lastOut + (0.02 * white)) / 1.02;
+                    lastOut = output[i];
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = noiseBuffer;
+                noise.loop = true;
+
+                this.windFilter = this.ctx.createBiquadFilter();
+                this.windFilter.type = 'lowpass';
+                this.windFilter.frequency.value = 350;
+
+                this.windGain = this.ctx.createGain();
+                this.windGain.gain.value = 0.35;
+
+                noise.connect(this.windFilter);
+                this.windFilter.connect(this.windGain);
+                this.windGain.connect(this.ctx.destination);
+                noise.start();
+
+                // Heavy Track Motor Rumble
+                this.motorOsc = this.ctx.createOscillator();
+                this.motorOsc.type = 'sawtooth';
+                this.motorOsc.frequency.value = 28;
+
+                const motorFilter = this.ctx.createBiquadFilter();
+                motorFilter.type = 'lowpass';
+                motorFilter.frequency.value = 140;
+
+                this.motorGain = this.ctx.createGain();
+                this.motorGain.gain.value = 0.0;
+
+                this.motorOsc.connect(motorFilter);
+                motorFilter.connect(this.motorGain);
+                motorGain.connect(this.ctx.destination);
+                this.motorOsc.start();
+
+                this.isInitialized = true;
+            }
+
+            setWind(stormOpacity) {
+                if (!this.isInitialized) return;
+                this.windFilter.frequency.setTargetAtTime(250 + stormOpacity * 1100, this.ctx.currentTime, 0.2);
+                this.windGain.gain.setTargetAtTime(0.2 + stormOpacity * 0.55, this.ctx.currentTime, 0.2);
+            }
+
+            setMotorSpeed(speedRatio) {
+                if (!this.isInitialized) return;
+                this.motorOsc.frequency.setTargetAtTime(20 + speedRatio * 55, this.ctx.currentTime, 0.1);
+                this.motorGain.gain.setTargetAtTime(speedRatio > 0.05 ? 0.22 : 0.0, this.ctx.currentTime, 0.1);
+            }
+
+            playLaserSFX() {
+                if (!this.isInitialized) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(1400, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(60, this.ctx.currentTime + 0.18);
+                gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.18);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.18);
+            }
+
+            setVolume(vol) {
+                if (this.ctx) {
+                    if (vol > 0) this.ctx.resume();
+                    else this.ctx.suspend();
+                }
+            }
+        }
+
+        const audioEngine = new MarsAudioEngine();
+
+        const TERRAIN_SIZE = 340;
+        const TERRAIN_SEGMENTS = 240;
+        const terrainGeo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS);
+        terrainGeo.rotateX(-Math.PI / 2);
+
+        // Valles Marineris Deep Canyon Trench Height Function
+        function getTerrainHeight(x, z) {
+            let h = 0;
+            const distFromCenter = Math.abs(x);
+            
+            // Trench Floor (narrow canyon path around x=0)
+            const trenchWidth = 32;
+            if (distFromCenter < trenchWidth) {
+                // Flat canyon bed with rugged rock humps
+                h = simplex.noise2D(x * 0.05, z * 0.05) * 1.8;
+                h += simplex.noise2D(x * 0.18, z * 0.18) * 0.4;
+            } else {
+                // Towering Canyon Cliff Walls
+                const wallFactor = Math.pow((distFromCenter - trenchWidth) / 18, 1.4);
+                h = Math.min(48, wallFactor * 12);
+                
+                // Jagged Rock Facets on cliffs
+                h += simplex.noise2D(x * 0.04, z * 0.04) * 8.5;
+                h += simplex.noise2D(x * 0.12, z * 0.12) * 2.5;
+            }
+
+            // Cavernous niches & side alcoves along the trench
+            const caveNiche = Math.sin(z * 0.08) * 12;
+            if (Math.abs(x - caveNiche) < 14 && distFromCenter > 20) {
+                h -= 6.0;
+            }
+
+            return h;
+        }
+
+        const posAttr = terrainGeo.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+            const x = posAttr.getX(i);
+            const z = posAttr.getZ(i);
+            posAttr.setY(i, getTerrainHeight(x, z));
+        }
+        terrainGeo.computeVertexNormals();
+
+        const terrainMat = new THREE.MeshStandardMaterial({
+            color: 0x8a3219,
+            roughness: 0.94,
+            metalness: 0.12,
+            flatShading: false
+        });
+
+        const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+        terrainMesh.receiveShadow = true;
+        terrainMesh.castShadow = true;
+        scene.add(terrainMesh);
+
+        const lightPostLights = [];
+
+        function createVallesMarinerisStructures() {
+            const group = new THREE.Group();
+
+            // Iron Steel Materials
+            const darkIronMat = new THREE.MeshStandardMaterial({ color: 0x22262a, metalness: 0.85, roughness: 0.35 });
+            const rustedMetalMat = new THREE.MeshStandardMaterial({ color: 0x5a3020, metalness: 0.6, roughness: 0.7 });
+            const steelFrameMat = new THREE.MeshStandardMaterial({ color: 0x3d454d, metalness: 0.9, roughness: 0.25 });
+            const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xffaa33 });
+            const beaconGlowMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+
+            // 1. Cave Archways across the canyon
+            const caveArchGeo = new THREE.TorusGeometry(22, 6, 12, 24, Math.PI);
+            const rockCaveMat = new THREE.MeshStandardMaterial({ color: 0x541e10, roughness: 0.95 });
+
+            const archPositions = [-90, -10, 80];
+            archPositions.forEach(zPos => {
+                const arch = new THREE.Mesh(caveArchGeo, rockCaveMat);
+                arch.position.set(0, 10, zPos);
+                arch.rotation.x = Math.PI / 2;
+                arch.scale.set(1.1, 1, 1.4);
+                arch.castShadow = true;
+                group.add(arch);
+            });
+
+            // 2. Iron Scaffolding & Steel Bridge Gantries spanning the canyon top
+            [-60, 40].forEach(zPos => {
+                const gantry = new THREE.Group();
+                
+                // Main Bridge Beam
+                const beamGeo = new THREE.BoxGeometry(70, 2.5, 3.5);
+                const beam = new THREE.Mesh(beamGeo, steelFrameMat);
+                beam.position.set(0, 28, zPos);
+                beam.castShadow = true;
+                gantry.add(beam);
+
+                // Vertical Support Iron Truss Pillars
+                [-30, 30].forEach(xOffset => {
+                    const pillarGeo = new THREE.CylinderGeometry(1.2, 1.5, 32, 8);
+                    const pillar = new THREE.Mesh(pillarGeo, darkIronMat);
+                    pillar.position.set(xOffset, 14, zPos);
+                    pillar.castShadow = true;
+                    gantry.add(pillar);
+                });
+
+                // Cyan Warning Beacon Lamp on Bridge
+                const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 12), beaconGlowMat);
+                beacon.position.set(0, 30.2, zPos);
+                gantry.add(beacon);
+
+                const beaconLight = new THREE.PointLight(0x00e5ff, 2.5, 35);
+                beaconLight.position.set(0, 31, zPos);
+                gantry.add(beaconLight);
+
+                group.add(gantry);
+            });
+
+            // 3. Canyon Base Research Habitat Module (embedded into rock wall)
+            const podGeo = new THREE.CylinderGeometry(5.5, 5.5, 12, 16);
+            podGeo.rotateZ(Math.PI / 2);
+            const pod = new THREE.Mesh(podGeo, steelFrameMat);
+            pod.position.set(-22, 4.5, -25);
+            pod.castShadow = true;
+            group.add(pod);
+
+            // Pod Airlock Door Frame
+            const doorGeo = new THREE.BoxGeometry(1.2, 5, 4);
+            const door = new THREE.Mesh(doorGeo, rustedMetalMat);
+            door.position.set(-16.4, 4, -25);
+            group.add(door);
+
+            // Pod Window Light
+            const windowLight = new THREE.PointLight(0xff9900, 3.5, 25);
+            windowLight.position.set(-15, 5, -25);
+            group.add(windowLight);
+
+            // 4. Industrial Trench Light Posts along the canyon floor path
+            const postSpacing = 28;
+            for (let z = -130; z <= 130; z += postSpacing) {
+                const side = (Math.floor(z / postSpacing) % 2 === 0) ? 1 : -1;
+                const xPos = side * 14;
+                const yPos = getTerrainHeight(xPos, z);
+
+                const postGroup = new THREE.Group();
+                postGroup.position.set(xPos, yPos, z);
+
+                // Heavy Base & Pole
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 1.5, 8), darkIronMat);
+                base.position.y = 0.75;
+                postGroup.add(base);
+
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.35, 9, 8), rustedMetalMat);
+                pole.position.y = 5.25;
+                pole.castShadow = true;
+                postGroup.add(pole);
+
+                // Angled Light Fixture Arm pointing toward trench center
+                const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 2.5), darkIronMat);
+                arm.position.set(0, 9.4, -side * 0.8);
+                arm.rotation.x = side * 0.25;
+                postGroup.add(arm);
+
+                // Lamp Housing & Emissive Lens
+                const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.65, 12, 12), lampGlowMat);
+                lantern.position.set(0, 9.2, -side * 1.8);
+                postGroup.add(lantern);
+
+                // High Intensity Spotlight illuminating trench floor
+                const spotLight = new THREE.SpotLight(0xffb042, 6.0, 42, Math.PI / 3.2, 0.45, 1);
+                spotLight.position.set(xPos, yPos + 9.2, z - side * 1.8);
+                spotLight.target.position.set(0, yPos, z);
+                spotLight.castShadow = true;
+                spotLight.shadow.mapSize.width = 1024;
+                spotLight.shadow.mapSize.height = 1024;
+
+                scene.add(spotLight);
+                scene.add(spotLight.target);
+                lightPostLights.push({ spotLight, lantern });
+
+                group.add(postGroup);
+            }
+
+            return group;
+        }
+
+        const trenchStructures = createVallesMarinerisStructures();
+        scene.add(trenchStructures);
+
+        let roverHeadlights = [];
+        let leftTrackLinks = [], rightTrackLinks = [];
+        let leftTrackDust, rightTrackDust;
+        let chassisGroup;
+
+        // Track Loop Geometry Parameters
+        const TRACK_R = 0.55;         // Sprocket Radius
+        const TRACK_S = 2.4;          // Straight Run Length
+        const TRACK_PERIMETER = 2 * TRACK_S + 2 * Math.PI * TRACK_R;
+        const LINK_COUNT = 32;
+
+        // Helper function to map distance along track perimeter to 3D position (Z, Y) & angle
+        function getTrackLinkTransform(dist) {
+            let d = ((dist % TRACK_PERIMETER) + TRACK_PERIMETER) % TRACK_PERIMETER;
+            let z = 0, y = 0, rotX = 0;
+
+            const S = TRACK_S;
+            const R = TRACK_R;
+            const arcLen = Math.PI * R;
+
+            if (d < S) {
+                // 1. Top Straight Run (moving forward +Z)
+                const t = d / S;
+                z = -S / 2 + t * S;
+                y = R;
+                rotX = 0;
+            } else if (d < S + arcLen) {
+                // 2. Front Sprocket Arc
+                const t = (d - S) / arcLen;
+                const theta = (Math.PI / 2) - t * Math.PI;
+                z = S / 2 + R * Math.cos(theta);
+                y = R * Math.sin(theta);
+                rotX = t * Math.PI;
+            } else if (d < 2 * S + arcLen) {
+                // 3. Bottom Straight Run (moving backward -Z)
+                const t = (d - S - arcLen) / S;
+                z = S / 2 - t * S;
+                y = -R;
+                rotX = Math.PI;
+            } else {
+                // 4. Rear Sprocket Arc
+                const t = (d - 2 * S - arcLen) / arcLen;
+                const theta = - (Math.PI / 2) - t * Math.PI;
+                z = -S / 2 + R * Math.cos(theta);
+                y = R * Math.sin(theta);
+                rotX = Math.PI + t * Math.PI;
+            }
+
+            return { z, y, rotX };
+        }
+
+        function createTrackedRover() {
+            const roverGroup = new THREE.Group();
+
+            // Materials
+            const armorTitaniumMat = new THREE.MeshStandardMaterial({ color: 0x3d444d, roughness: 0.3, metalness: 0.85 });
+            const eggHullMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.4 });
+            const bronzeAccentsMat = new THREE.MeshStandardMaterial({ color: 0xb46328, roughness: 0.35, metalness: 0.8 });
+            const darkChassisMat = new THREE.MeshStandardMaterial({ color: 0x181a1d, roughness: 0.7, metalness: 0.9 });
+            const steelWheelMat = new THREE.MeshStandardMaterial({ color: 0x47515c, roughness: 0.3, metalness: 0.8 });
+            const treadLinkMat = new THREE.MeshStandardMaterial({ color: 0x111315, roughness: 0.85, metalness: 0.4 });
+            const glowingCoreMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+            const amberGlowMat = new THREE.MeshBasicMaterial({ color: 0xffa000 });
+            const lensMat = new THREE.MeshBasicMaterial({ color: 0xe0f7ff });
+
+            // Articulated Chassis Group (tilts/rolls dynamically on suspension)
+            chassisGroup = new THREE.Group();
+            chassisGroup.position.y = 1.35;
+            roverGroup.add(chassisGroup);
+
+            // 1. Sleek Egg-Shaped Armored Command & Science Capsule
+            const eggGeo = new THREE.SphereGeometry(1.4, 32, 24);
+            eggGeo.scale(1.05, 0.82, 1.45); // Ellipsoidal futuristic egg hull
+            const eggHull = new THREE.Mesh(eggGeo, eggHullMat);
+            eggHull.position.set(0, 0.5, -0.1);
+            eggHull.castShadow = true;
+            chassisGroup.add(eggHull);
+
+            // Egg Core Glowing Reactor Ring
+            const reactorRing = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.06, 16, 32), glowingCoreMat);
+            reactorRing.rotation.x = Math.PI / 2;
+            reactorRing.position.set(0, 0.48, -0.1);
+            chassisGroup.add(reactorRing);
+
+            // Heavy Titanium Exoskeleton Roll Cage surrounding Egg Hull
+            const cageMat = armorTitaniumMat;
+            [-0.95, 0.95].forEach(x => {
+                const rib = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.08, 12, 24, Math.PI), cageMat);
+                rib.position.set(x * 0.85, 0.45, -0.1);
+                rib.rotation.y = Math.PI / 2;
+                rib.rotation.z = x * 0.15;
+                rib.castShadow = true;
+                chassisGroup.add(rib);
+            });
+
+            // Heavy Front Bumper & Steel Skid Plate
+            const skidPlate = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.4, 1.2), bronzeAccentsMat);
+            skidPlate.position.set(0, -0.1, 1.6);
+            skidPlate.rotation.x = -0.3;
+            skidPlate.castShadow = true;
+            chassisGroup.add(skidPlate);
+
+            // Rear Power Generator & Radiator Wings
+            const rtgCore = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 1.8, 16), darkChassisMat);
+            rtgCore.rotation.x = Math.PI / 2;
+            rtgCore.position.set(0, 0.6, -1.9);
+            chassisGroup.add(rtgCore);
+
+            [-1.1, 1.1].forEach(x => {
+                const wing = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 1.4), bronzeAccentsMat);
+                wing.position.set(x, 0.75, -1.9);
+                wing.rotation.z = -x * 0.25;
+                chassisGroup.add(wing);
+            });
+
+            // 2. Articulated Front Robotic Sampling Arm
+            const armBase = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.4, 12), darkChassisMat);
+            armBase.position.set(-0.85, 0.2, 1.5);
+            chassisGroup.add(armBase);
+
+            const armSegment1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.1, 8), bronzeAccentsMat);
+            armSegment1.position.set(-0.85, 0.35, 1.95);
+            armSegment1.rotation.x = Math.PI / 3;
+            chassisGroup.add(armSegment1);
+
+            const armTool = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.25, 0.4), darkChassisMat);
+            armTool.position.set(-0.85, 0.05, 2.35);
+            chassisGroup.add(armTool);
+
+            // 3. Top Turret / SuperCam Mast Assembly atop Egg Hull
+            const mastBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.5, 16), darkChassisMat);
+            mastBase.position.set(0.65, 1.25, 0.3);
+            chassisGroup.add(mastBase);
+
+            const mastPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.3, 12), armorTitaniumMat);
+            mastPillar.position.set(0.65, 1.9, 0.3);
+            chassisGroup.add(mastPillar);
+
+            const camHead = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 0.6), eggHullMat);
+            camHead.position.set(0.65, 2.5, 0.3);
+            camHead.castShadow = true;
+            chassisGroup.add(camHead);
+
+            const laserLens = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.15, 16), glowingCoreMat);
+            laserLens.rotation.x = Math.PI / 2;
+            laserLens.position.set(0.65, 2.5, 0.6);
+            chassisGroup.add(laserLens);
+
+            // 4. Heavy High-Intensity LED Quad Headlights
+            [-0.8, 0.8].forEach(x => {
+                const lampHousing = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.25, 0.35), darkChassisMat);
+                lampHousing.position.set(x, 0.35, 1.8);
+                chassisGroup.add(lampHousing);
+
+                const lens = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), lensMat);
+                lens.position.set(x, 0.35, 1.95);
+                chassisGroup.add(lens);
+
+                const headLight = new THREE.SpotLight(0xd0f4ff, 9.0, 60, Math.PI / 3.8, 0.3, 1);
+                headLight.position.set(x, 1.7, 1.95);
+                headLight.target.position.set(x, 0, 22);
+                chassisGroup.add(headLight);
+                chassisGroup.add(headLight.target);
+                roverHeadlights.push(headLight);
+            });
+
+            // Underbody Ground Hazard Illumination (Glowing Cyan Accent)
+            const underGlow = new THREE.PointLight(0x00f0ff, 1.8, 8);
+            underGlow.position.set(0, -0.4, 0);
+            chassisGroup.add(underGlow);
+
+            // 5. Individual Articulated Track Assemblies (Left & Right)
+            function buildTrackAssembly(side) {
+                const trackGroup = new THREE.Group();
+                trackGroup.position.set(side * 1.85, 0.65, 0);
+
+                // Heavy Side Frame Frame
+                const sideFrame = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.6, TRACK_S + 0.8), darkChassisMat);
+                sideFrame.castShadow = true;
+                trackGroup.add(sideFrame);
+
+                // Front & Rear Drive Sprockets
+                const sprocketGeo = new THREE.CylinderGeometry(TRACK_R * 0.92, TRACK_R * 0.92, 0.48, 16);
+                sprocketGeo.rotateZ(Math.PI / 2);
+
+                [-TRACK_S / 2, TRACK_S / 2].forEach(z => {
+                    const sprocket = new THREE.Mesh(sprocketGeo, bronzeAccentsMat);
+                    sprocket.position.set(0, 0, z);
+                    sprocket.castShadow = true;
+                    trackGroup.add(sprocket);
+                });
+
+                // Suspension Road Rollers (5 bottom rollers)
+                const rollerGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.46, 14);
+                rollerGeo.rotateZ(Math.PI / 2);
+                const rollerPositions = [-1.0, -0.5, 0, 0.5, 1.0];
+                rollerPositions.forEach(z => {
+                    const roller = new THREE.Mesh(rollerGeo, steelWheelMat);
+                    roller.position.set(0, -TRACK_R + 0.28, z);
+                    roller.castShadow = true;
+                    trackGroup.add(roller);
+                });
+
+                // Articulated Track Tread Link Array
+                const linkGeo = new THREE.BoxGeometry(0.62, 0.08, 0.24);
+                // Add grip tooth to link top
+                const toothGeo = new THREE.BoxGeometry(0.60, 0.04, 0.08);
+                
+                const linkList = [];
+                for (let i = 0; i < LINK_COUNT; i++) {
+                    const linkMesh = new THREE.Group();
+                    const plate = new THREE.Mesh(linkGeo, treadLinkMat);
+                    plate.castShadow = true;
+                    linkMesh.add(plate);
+
+                    const tooth = new THREE.Mesh(toothGeo, darkChassisMat);
+                    tooth.position.y = 0.05;
+                    linkMesh.add(tooth);
+
+                    trackGroup.add(linkMesh);
+                    linkList.push(linkMesh);
+                }
+
+                return { trackGroup, linkList };
+            }
+
+            const leftTrack = buildTrackAssembly(-1);
+            const rightTrack = buildTrackAssembly(1);
+            roverGroup.add(leftTrack.trackGroup);
+            roverGroup.add(rightTrack.trackGroup);
+
+            leftTrackLinks = leftTrack.linkList;
+            rightTrackLinks = rightTrack.linkList;
+
+            // Track Dust Particle Emitters
+            function createDustEmitter() {
+                const count = 120;
+                const pGeo = new THREE.BufferGeometry();
+                const pPos = new Float32Array(count * 3);
+                pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+                const pMat = new THREE.PointsMaterial({ color: 0xd67d51, size: 0.45, transparent: true, opacity: 0.0 });
+                return new THREE.Points(pGeo, pMat);
+            }
+
+            leftTrackDust = createDustEmitter();
+            rightTrackDust = createDustEmitter();
+            roverGroup.add(leftTrackDust);
+            roverGroup.add(rightTrackDust);
+
+            return { roverGroup, cameraHead: camHead };
+        }
+
+        const { roverGroup, cameraHead } = createTrackedRover();
+        scene.add(roverGroup);
+
+        function createIngenuityDrone() {
+            const droneGroup = new THREE.Group();
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.5), new THREE.MeshStandardMaterial({ color: 0xc49a2a, roughness: 0.3, metalness: 0.8 }));
+            droneGroup.add(body);
+
+            const panel = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 0.4), new THREE.MeshStandardMaterial({ color: 0x0a101d, metalness: 0.9 }));
+            panel.position.y = 0.42;
+            droneGroup.add(panel);
+
+            const bladeGeo = new THREE.BoxGeometry(2.4, 0.02, 0.12);
+            const bladeMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+
+            const rotor1 = new THREE.Mesh(bladeGeo, bladeMat);
+            rotor1.position.y = 0.25;
+            droneGroup.add(rotor1);
+
+            const rotor2 = new THREE.Mesh(bladeGeo, bladeMat);
+            rotor2.position.y = 0.36;
+            droneGroup.add(rotor2);
+
+            droneGroup.userData = { rotor1, rotor2 };
+
+            // Drone Headlight
+            const droneLight = new THREE.SpotLight(0x00f0ff, 5.0, 30, Math.PI / 3, 0.5);
+            droneLight.position.set(0, -0.2, 0);
+            droneLight.target.position.set(0, -10, 2);
+            droneGroup.add(droneLight);
+            droneGroup.add(droneLight.target);
+
+            return droneGroup;
+        }
+
+        const droneMesh = createIngenuityDrone();
+        scene.add(droneMesh);
+        droneMesh.visible = false;
+
+        // Low-Light Trench Atmosphere & Sunlight
+        const sunLight = new THREE.DirectionalLight(0xffdfb3, 1.4);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 0.5;
+        sunLight.shadow.camera.far = 200;
+        const d = 60;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        scene.add(sunLight);
+
+        const ambientLight = new THREE.AmbientLight(0x3a1d18, 0.45);
+        scene.add(ambientLight);
+
+        // Volumetric Canyon Fog
+        scene.fog = new THREE.FogExp2(0x33120b, 0.015);
+
+        // Dust Storm Particles
+        const particleCount = 2200;
+        const particleGeo = new THREE.BufferGeometry();
+        const particlePos = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount * 3; i += 3) {
+            particlePos[i] = (Math.random() - 0.5) * 160;
+            particlePos[i + 1] = Math.random() * 35;
+            particlePos[i + 2] = (Math.random() - 0.5) * 160;
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+        const particleMat = new THREE.PointsMaterial({ color: 0xd67d51, size: 0.38, transparent: true, opacity: 0.45 });
+        const dustParticles = new THREE.Points(particleGeo, particleMat);
+        scene.add(dustParticles);
+
+        function triggerSuperCamLaser(targetPoint) {
+            const startPoint = new THREE.Vector3().setFromMatrixPosition(cameraHead.matrixWorld);
+            const lineGeo = new THREE.BufferGeometry().setFromPoints([startPoint, targetPoint]);
+            const lineMat = new THREE.LineBasicMaterial({ color: 0x00f0ff, linewidth: 3 });
+            const laserLine = new THREE.Line(lineGeo, lineMat);
+            scene.add(laserLine);
+
+            const sparkCount = 45;
+            const sparkGeo = new THREE.BufferGeometry();
+            const sparkPos = new Float32Array(sparkCount * 3);
+            for (let i = 0; i < sparkCount * 3; i += 3) {
+                sparkPos[i] = targetPoint.x + (Math.random() - 0.5) * 0.9;
+                sparkPos[i + 1] = targetPoint.y + Math.random() * 0.9;
+                sparkPos[i + 2] = targetPoint.z + (Math.random() - 0.5) * 0.9;
+            }
+            sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+            const sparkMat = new THREE.PointsMaterial({ color: 0x00ffff, size: 0.28, transparent: true, opacity: 1.0 });
+            const sparkParticles = new THREE.Points(sparkGeo, sparkMat);
+            scene.add(sparkParticles);
+
+            audioEngine.playLaserSFX();
+
+            let fadeFrames = 0;
+            function fadeLaser() {
+                fadeFrames++;
+                sparkMat.opacity -= 0.08;
+                if (fadeFrames < 15) {
+                    requestAnimationFrame(fadeLaser);
+                } else {
+                    scene.remove(laserLine);
+                    scene.remove(sparkParticles);
+                }
+            }
+            fadeLaser();
+        }
+
+        async function analyzeTargetRockWithAI() {
+            const chatBox = document.getElementById('ai-chat-box');
+
+            const userBubble = document.createElement('div');
+            userBubble.className = "bg-mars-rust/30 p-2.5 rounded-lg border border-mars-dust/40 text-right";
+            userBubble.innerHTML = `<span class="text-mars-dust font-bold">[YOU]:</span> SuperCam laser target analysis fired in Valles Marineris trench.`;
+            chatBox.appendChild(userBubble);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            const aiBubble = document.createElement('div');
+            aiBubble.className = "bg-slate-900/90 p-2.5 rounded-lg border border-slate-700/60";
+            aiBubble.innerHTML = `<span class="text-cyan-400 font-bold">[AI SPECIALIST]:</span> <i class="fa-solid fa-spinner fa-spin text-cyan-400"></i> Analyzing plasma spectrum from canyon wall strata...`;
+            chatBox.appendChild(aiBubble);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            try {
+                const systemPrompt = "You are ARES-3 SuperCam AI on Mars in Valles Marineris trench. Provide concise (2 sentences) scientific breakdown of trench basalt, iron oxides, and deep canyon mineral strata.";
+                const userPrompt = "Analyze laser spectral emission from trench sample near steel outpost structure.";
+
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: userPrompt }] }],
+                        systemInstruction: { parts: [{ text: systemPrompt }] }
+                    })
+                });
+
+                const data = await response.json();
+                const aiText = data.candidates?.[0]?.content?.parts?.[0]?.text || "Valles Marineris Trench Wall Sample: Rich in tholeiitic basalt, magnetite (Fe3O4), and dark pyroxenes with ancient iron silicates from deep canyon erosion.";
+
+                aiBubble.innerHTML = `<span class="text-cyan-400 font-bold">[AI SPECIALIST]:</span> ${aiText}`;
+            } catch (err) {
+                aiBubble.innerHTML = `<span class="text-cyan-400 font-bold">[AI SPECIALIST]:</span> Spectral analysis complete: Target consists of 64% High-Iron Basalt, 22% Magnetite/Hematite ore, and 14% Olivine. Deep Valles Marineris canyon floor deposit.`;
+            }
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        window.addEventListener('keydown', e => { STATE.keys[e.code] = true; });
+        window.addEventListener('keyup', e => { STATE.keys[e.code] = false; });
+
+        function updateSimulation(delta) {
+            // Solar Elevation
+            const angleRad = (STATE.sunAngle / 360) * Math.PI * 2;
+            const dist = 110;
+            const sunX = Math.cos(angleRad) * dist;
+            const sunY = Math.sin(angleRad) * dist;
+            sunLight.position.set(sunX, Math.max(-15, sunY), 30);
+
+            const sunElevation = sunY / dist;
+            if (sunElevation < 0.15 && sunElevation > -0.2) {
+                scene.fog.color.setHex(0x1a2636);
+                renderer.setClearColor(0x0b131f);
+            } else if (sunElevation <= -0.2) {
+                scene.fog.color.setHex(0x050304);
+                renderer.setClearColor(0x020102);
+            } else {
+                scene.fog.color.setHex(0x451a10);
+                renderer.setClearColor(0x2d1008);
+            }
+
+            scene.fog.density = 0.012 + STATE.dustOpacity * 0.03;
+            audioEngine.setWind(STATE.dustOpacity);
+
+            // Tracked Heavy Rover Controls (Tank Differential Steering)
+            let moveInput = 0;
+            let turnInput = 0;
+
+            if (STATE.keys['KeyW'] || STATE.keys['ArrowUp']) moveInput = 7.5;
+            if (STATE.keys['KeyS'] || STATE.keys['ArrowDown']) moveInput = -5.0;
+            if (STATE.keys['KeyA'] || STATE.keys['ArrowLeft']) turnInput = 1.9;
+            if (STATE.keys['KeyD'] || STATE.keys['ArrowRight']) turnInput = -1.9;
+
+            STATE.roverSpeed = Math.abs(moveInput);
+            audioEngine.setMotorSpeed(STATE.roverSpeed / 7.5);
+
+            STATE.roverRot += turnInput * delta;
+            roverGroup.rotation.y = STATE.roverRot;
+
+            const dir = new THREE.Vector3(Math.sin(STATE.roverRot), 0, Math.cos(STATE.roverRot));
+            STATE.roverPos.addScaledVector(dir, moveInput * delta);
+
+            // Constrain Rover to Trench Path Width
+            const boundX = 16.0;
+            const boundZ = TERRAIN_SIZE / 2 - 15;
+            STATE.roverPos.x = Math.max(-boundX, Math.min(boundX, STATE.roverPos.x));
+            STATE.roverPos.z = Math.max(-boundZ, Math.min(boundZ, STATE.roverPos.z));
+            STATE.roverPos.y = getTerrainHeight(STATE.roverPos.x, STATE.roverPos.z);
+            roverGroup.position.copy(STATE.roverPos);
+
+            // Differential Track Distances (Realistic Tank Treads)
+            const trackWidthHalf = 1.85;
+            const leftSpeed = moveInput + turnInput * trackWidthHalf;
+            const rightSpeed = moveInput - turnInput * trackWidthHalf;
+
+            STATE.leftTrackDist += leftSpeed * delta;
+            STATE.rightTrackDist += rightSpeed * delta;
+
+            // Update individual 3D tread links along closed oval path
+            const updateLinks = (linkList, distance) => {
+                const spacing = TRACK_PERIMETER / LINK_COUNT;
+                for (let i = 0; i < LINK_COUNT; i++) {
+                    const linkDist = distance + i * spacing;
+                    const transform = getTrackLinkTransform(linkDist);
+                    linkList[i].position.set(0, transform.y, transform.z);
+                    linkList[i].rotation.x = transform.rotX;
+                }
+            };
+
+            updateLinks(leftTrackLinks, STATE.leftTrackDist);
+            updateLinks(rightTrackLinks, STATE.rightTrackDist);
+
+            // Dynamic Chassis Suspension Tilt (Inertia pitch & roll)
+            const targetPitch = -moveInput * 0.025;
+            const targetRoll = -turnInput * 0.08;
+            STATE.chassisPitch += (targetPitch - STATE.chassisPitch) * 0.1;
+            STATE.chassisRoll += (targetRoll - STATE.chassisRoll) * 0.1;
+
+            if (chassisGroup) {
+                chassisGroup.rotation.x = STATE.chassisPitch;
+                chassisGroup.rotation.z = STATE.chassisRoll;
+            }
+
+            // Track Ground Dust Trails Emitter
+            const updateDust = (dustMesh, sideX) => {
+                if (!dustMesh) return;
+                const isMoving = Math.abs(moveInput) > 0.1 || Math.abs(turnInput) > 0.1;
+                dustMesh.material.opacity = isMoving ? 0.35 : 0.0;
+                if (isMoving) {
+                    const pos = dustMesh.geometry.attributes.position.array;
+                    for (let i = 0; i < pos.length; i += 3) {
+                        if (Math.random() < 0.1) {
+                            pos[i] = sideX * 1.85 + (Math.random() - 0.5) * 0.5;
+                            pos[i + 1] = 0.1 + Math.random() * 0.3;
+                            pos[i + 2] = -1.2 + (Math.random() - 0.5) * 0.6;
+                        } else {
+                            pos[i + 1] += delta * 0.8;
+                            pos[i + 2] -= delta * 1.5;
+                        }
+                    }
+                    dustMesh.geometry.attributes.position.needsUpdate = true;
+                }
+            };
+            updateDust(leftTrackDust, -1);
+            updateDust(rightTrackDust, 1);
+
+            // Laser Fire
+            if (STATE.keys['Space'] && STATE.viewMode === 'mastcam' && Date.now() - STATE.lastLaserTime > 1500) {
+                STATE.lastLaserTime = Date.now();
+                const targetPt = new THREE.Vector3().copy(STATE.roverPos).add(dir.clone().multiplyScalar(7));
+                targetPt.y = getTerrainHeight(targetPt.x, targetPt.z);
+                triggerSuperCamLaser(targetPt);
+                analyzeTargetRockWithAI();
+            }
+
+            // Drone Physics
+            if (STATE.viewMode === 'drone') {
+                if (droneMesh.userData.rotor1) {
+                    droneMesh.userData.rotor1.rotation.y += 32 * delta;
+                    droneMesh.userData.rotor2.rotation.y -= 32 * delta;
+                }
+                let moveX = 0, moveZ = 0;
+                if (STATE.keys['KeyW']) moveZ = -10.0;
+                if (STATE.keys['KeyS']) moveZ = 10.0;
+                if (STATE.keys['KeyA']) moveX = -10.0;
+                if (STATE.keys['KeyD']) moveX = 10.0;
+                if (STATE.keys['Space']) STATE.droneAltitude = Math.min(45, STATE.droneAltitude + 7 * delta);
+
+                STATE.dronePos.x += moveX * delta;
+                STATE.dronePos.z += moveZ * delta;
+                const gy = getTerrainHeight(STATE.dronePos.x, STATE.dronePos.z);
+                STATE.dronePos.y = gy + STATE.droneAltitude;
+                droneMesh.position.copy(STATE.dronePos);
+            }
+
+            // Camera Views
+            if (STATE.viewMode === 'mastcam') {
+                const mastcamPos = new THREE.Vector3(0.65, 3.8, 0.3).applyAxisAngle(new THREE.Vector3(0, 1, 0), STATE.roverRot).add(STATE.roverPos);
+                cameraMastcam.position.copy(mastcamPos);
+                const lookAtTarget = mastcamPos.clone().add(dir.clone().multiplyScalar(10));
+                cameraMastcam.lookAt(lookAtTarget);
+            } else if (STATE.viewMode === 'third-person') {
+                // Dynamic Third Person Action Chase Camera
+                const targetCamPos = new THREE.Vector3(
+                    STATE.roverPos.x - Math.sin(STATE.roverRot) * 10.5,
+                    STATE.roverPos.y + 4.8,
+                    STATE.roverPos.z - Math.cos(STATE.roverRot) * 10.5
+                );
+                cameraThirdPerson.position.lerp(targetCamPos, 0.12);
+                cameraThirdPerson.lookAt(STATE.roverPos.x, STATE.roverPos.y + 1.8, STATE.roverPos.z + Math.sin(STATE.roverRot) * 2);
+            } else if (STATE.viewMode === 'drone') {
+                cameraDrone.position.copy(STATE.dronePos);
+                cameraDrone.lookAt(STATE.dronePos.x, getTerrainHeight(STATE.dronePos.x, STATE.dronePos.z + 6), STATE.dronePos.z + 6);
+            } else if (STATE.viewMode === 'freecam') {
+                freeControls.update();
+            }
+
+            // Telemetry Updates
+            document.getElementById('telemetry-coords').innerText = `${(13.9 + STATE.roverPos.z*0.005).toFixed(2)}°S ${(59.2 + STATE.roverPos.x*0.005).toFixed(2)}°W`;
+            document.getElementById('telemetry-alt').innerText = `${(-7120 + STATE.roverPos.y).toFixed(0)} M`;
+            document.getElementById('telemetry-speed').innerText = `${(STATE.roverSpeed * 0.12).toFixed(1)} m/s`;
+        }
+
+        document.getElementById('view-mastcam').addEventListener('click', () => setViewMode('mastcam', 'view-mastcam'));
+        document.getElementById('view-third-person').addEventListener('click', () => setViewMode('third-person', 'view-third-person'));
+        document.getElementById('view-drone').addEventListener('click', () => setViewMode('drone', 'view-drone'));
+        document.getElementById('view-freecam').addEventListener('click', () => setViewMode('freecam', 'view-freecam'));
+
+        document.getElementById('btn-toggle-lights').addEventListener('click', () => {
+            STATE.lightPostsOn = !STATE.lightPostsOn;
+            lightPostLights.forEach(item => {
+                item.spotLight.visible = STATE.lightPostsOn;
+                item.lantern.material.color.setHex(STATE.lightPostsOn ? 0xffaa33 : 0x221100);
+            });
+            const btn = document.getElementById('btn-toggle-lights');
+            btn.classList.toggle('active', STATE.lightPostsOn);
+            btn.innerHTML = STATE.lightPostsOn ? '<i class="fa-solid fa-lightbulb"></i> Light Posts ON' : '<i class="fa-solid fa-lightbulb"></i> Light Posts OFF';
+        });
+
+        function setViewMode(mode, btnId) {
+            STATE.viewMode = mode;
+            ['view-mastcam', 'view-third-person', 'view-drone', 'view-freecam'].forEach(id => {
+                document.getElementById(id).classList.toggle('active', id === btnId);
+            });
+            droneMesh.visible = (mode === 'drone');
+            freeControls.enabled = (mode === 'freecam');
+
+            // Reticle is active when in first-person MastCam mode
+            const reticle = document.getElementById('center-reticle');
+            if (reticle) reticle.classList.toggle('hidden', mode !== 'mastcam');
+
+            const modeLabels = {
+                'third-person': 'TRACKED ROVER // CHASSIS TREAD DRIVE CAM (3RD PERSON)',
+                'mastcam': 'TRACKED ROVER // FIRST-PERSON MASTCAM OPTICS',
+                'drone': 'RECONNAISSANCE DRONE // CANYON FLIGHT OPTICS',
+                'freecam': 'VALLES MARINERIS ABYSS // FREE CAM OPTICS'
+            };
+            document.getElementById('nav-mode-display').innerText = modeLabels[mode];
+        }
+
+        // Accordion Collapsible Panels Setup
+        function setupCollapsible(hdrId, bodyId, iconId) {
+            const hdr = document.getElementById(hdrId);
+            const body = document.getElementById(bodyId);
+            const icon = document.getElementById(iconId);
+            if (hdr && body && icon) {
+                hdr.addEventListener('click', () => {
+                    body.classList.toggle('hidden');
+                    const isHidden = body.classList.contains('hidden');
+                    icon.className = isHidden ? 'fa-solid fa-chevron-down text-xs text-slate-400' : 'fa-solid fa-chevron-up text-xs text-slate-400';
+                });
+            }
+        }
+
+        setupCollapsible('hdr-telemetry', 'body-telemetry', 'icon-telemetry');
+        setupCollapsible('hdr-optics', 'body-optics', 'icon-optics');
+        setupCollapsible('hdr-ai', 'body-ai', 'icon-ai');
+
+        // Camera Filters
+        ['filter-rgb', 'filter-thermal', 'filter-mineral', 'filter-lidar'].forEach(fId => {
+            document.getElementById(fId).addEventListener('click', (e) => {
+                document.querySelectorAll('#filter-rgb, #filter-thermal, #filter-mineral, #filter-lidar').forEach(btn => btn.classList.remove('active'));
+                e.target.classList.add('active');
+                const classMap = { 'filter-rgb': '', 'filter-thermal': 'thermal-mode', 'filter-mineral': 'mineral-mode', 'filter-lidar': 'lidar-mode' };
+                document.getElementById('canvas-container').className = classMap[fId] || '';
+            });
+        });
+
+        // Audio Toggle
+        document.getElementById('btn-audio-toggle').addEventListener('click', () => {
+            audioEngine.init();
+            STATE.audioEnabled = !STATE.audioEnabled;
+            audioEngine.setVolume(STATE.audioEnabled ? 0.4 : 0);
+            document.getElementById('btn-audio-toggle').innerHTML = STATE.audioEnabled ?
+                '<i class="fa-solid fa-volume-high text-cyan-400"></i> Sound ON' : '<i class="fa-solid fa-volume-xmark"></i> Sound OFF';
+        });
+
+        // Laser Fire Button
+        document.getElementById('btn-fire-laser').addEventListener('click', () => {
+            const dir = new THREE.Vector3(Math.sin(STATE.roverRot), 0, Math.cos(STATE.roverRot));
+            const targetPt = new THREE.Vector3().copy(STATE.roverPos).add(dir.multiplyScalar(7));
+            targetPt.y = getTerrainHeight(targetPt.x, targetPt.z);
+            triggerSuperCamLaser(targetPt);
+            analyzeTargetRockWithAI();
+        });
+
+        // AI Chat Input
+        document.getElementById('ai-send-btn').addEventListener('click', () => {
+            const input = document.getElementById('ai-input');
+            if (input.value.trim()) {
+                analyzeTargetRockWithAI();
+                input.value = '';
+            }
+        });
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+            updateSimulation(delta);
+
+            // Dust particle animation
+            const positions = dustParticles.geometry.attributes.position.array;
+            for (let i = 0; i < particleCount * 3; i += 3) {
+                positions[i] += (0.9 + STATE.dustOpacity * 3.5) * delta * 12;
+                if (positions[i] > 80) positions[i] = -80;
+            }
+            dustParticles.geometry.attributes.position.needsUpdate = true;
+
+            let activeCam = cameraThirdPerson;
+            if (STATE.viewMode === 'mastcam') activeCam = cameraMastcam;
+            else if (STATE.viewMode === 'drone') activeCam = cameraDrone;
+            else if (STATE.viewMode === 'freecam') activeCam = cameraFree;
+
+            renderer.render(scene, activeCam);
+        }
+
+        window.addEventListener('resize', () => {
+            [cameraMastcam, cameraThirdPerson, cameraDrone, cameraFree].forEach(cam => {
+                cam.aspect = window.innerWidth / window.innerHeight;
+                cam.updateProjectionMatrix();
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.onload = function() {
+            animate();
+        };
+    </script>
+</body>
+</html>

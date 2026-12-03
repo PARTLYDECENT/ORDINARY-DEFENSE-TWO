@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VESPER-V | Exotic White Egg-Hull Venusian Rover</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: #0d0a08;
+            color: #e5dada;
+            overflow: hidden;
+            user-select: none;
+        }
+        .font-orbitron { font-family: 'Orbitron', sans-serif; }
+        
+        .glass-panel {
+            background: rgba(18, 14, 12, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(244, 244, 245, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.7);
+        }
+        .glass-panel-danger {
+            background: rgba(55, 10, 10, 0.9);
+            border: 1px solid rgba(239, 68, 68, 0.6);
+            box-shadow: 0 0 25px rgba(239, 68, 68, 0.4);
+        }
+        .text-glow-white {
+            text-shadow: 0 0 12px rgba(255, 255, 255, 0.75);
+        }
+        .text-glow-cyan {
+            text-shadow: 0 0 12px rgba(6, 182, 212, 0.8);
+        }
+        .glow-button {
+            transition: all 0.2s ease;
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.4);
+        }
+        .glow-button:hover {
+            box-shadow: 0 0 30px rgba(6, 182, 212, 0.8);
+            transform: translateY(-1px);
+        }
+        
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.4); border-radius: 2px; }
+
+        .scanline {
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0, 0, 0, 0.3) 50%,
+                rgba(0, 0, 0, 0.3)
+            );
+            background-size: 100% 4px;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative bg-black overflow-hidden">
+
+    <!-- Canvas Container -->
+    <div id="canvas-container" class="absolute inset-0 z-0"></div>
+
+    <!-- Scanline visual overlay -->
+    <div class="pointer-events-none absolute inset-0 z-10 scanline opacity-30"></div>
+
+    <!-- Thermal Vision Visual Overlay Filter -->
+    <div id="thermal-overlay" class="pointer-events-none absolute inset-0 z-10 bg-indigo-950/30 mix-blend-color-dodge hidden"></div>
+
+    <!-- UI Overlay Layer -->
+    <div class="relative z-20 w-full h-full flex flex-col justify-between p-4 sm:p-6 pointer-events-none">
+        
+        <!-- Header HUD -->
+        <header class="flex justify-between items-start w-full">
+            <div class="glass-panel p-3 sm:p-4 rounded-xl pointer-events-auto max-w-xs sm:max-w-md">
+                <div class="flex items-center space-x-3 border-b border-zinc-500/30 pb-2 mb-2">
+                    <div class="w-3 h-3 rounded-full bg-cyan-400 animate-ping"></div>
+                    <div>
+                        <h1 class="font-orbitron font-extrabold text-base sm:text-lg tracking-wider text-white text-glow-white">VESPER-V EXOTIC ROVER</h1>
+                        <p class="text-[10px] sm:text-xs text-zinc-300 font-mono tracking-wide">EXOTIC CERAMIC PBR EGG-HULL • VENUS EXPEDITION</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+                    <div><span class="text-zinc-400">LOCATION:</span> <span class="text-zinc-200">APHRODITE TERRA</span></div>
+                    <div><span class="text-zinc-400">ALTITUDE:</span> <span class="text-zinc-200">-2.1 KM</span></div>
+                    <div><span class="text-zinc-400">SOL TIME:</span> <span id="sol-timer" class="text-cyan-300">084.12:19</span></div>
+                    <div><span class="text-zinc-400">STATUS:</span> <span id="vent-status" class="text-emerald-400 font-bold">NOMINAL</span></div>
+                </div>
+            </div>
+
+            <!-- Ambient Atmospheric HUD -->
+            <div class="glass-panel p-3 sm:p-4 rounded-xl pointer-events-auto hidden md:block">
+                <div class="text-xs font-orbitron text-zinc-300 mb-2 border-b border-zinc-500/30 pb-1">AMBIENT ENVIRONMENT</div>
+                <div class="space-y-1.5 text-xs font-mono">
+                    <div class="flex justify-between space-x-6">
+                        <span class="text-zinc-400"><i class="fa-solid fa-temperature-high text-orange-400 mr-1.5"></i>SURFACE TEMP:</span>
+                        <span class="text-orange-400 font-bold">462.5 °C (864.5 °F)</span>
+                    </div>
+                    <div class="flex justify-between space-x-6">
+                        <span class="text-zinc-400"><i class="fa-solid fa-gauge-high text-amber-400 mr-1.5"></i>ATM PRESSURE:</span>
+                        <span class="text-amber-400 font-bold">92.4 BAR (Supercritical CO₂)</span>
+                    </div>
+                    <div class="flex justify-between space-x-6">
+                        <span class="text-zinc-400"><i class="fa-solid fa-shield-halved text-cyan-400 mr-1.5"></i>THERMAL SHELL:</span>
+                        <span class="text-cyan-300 font-bold">White Ceramic Composite PBR</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- High Temperature Thermal Warning Banner -->
+        <div id="thermal-alert" class="self-center glass-panel-danger px-6 py-2.5 rounded-full pointer-events-auto hidden transition-all duration-300 animate-pulse">
+            <div class="flex items-center space-x-3 text-red-400 font-orbitron font-bold text-sm sm:text-base">
+                <i class="fa-solid fa-triangle-exclamation text-red-500 text-lg"></i>
+                <span>THERMAL OVERHEAT CRITICAL: INITIATE HIGH-PRESSURE LN₂ STREAM!</span>
+            </div>
+        </div>
+
+        <!-- Lower Dashboard & Controls Area -->
+        <footer class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end w-full">
+            
+            <!-- Center: Interactive Actions / High Velocity LN2 Jet Flush -->
+            <div class="flex flex-col items-center justify-end space-y-3 pointer-events-auto">
+                
+                <div class="flex items-center space-x-3 w-full justify-center">
+                    <button id="btn-vent-ln2" class="glow-button px-6 py-3.5 bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-orbitron font-extrabold text-sm rounded-xl border border-cyan-200/60 flex items-center space-x-3 active:scale-95 transition">
+                        <i class="fa-solid fa-volcano text-cyan-200 text-lg animate-pulse"></i>
+                        <span>FIRE HIGH-PRESSURE LN₂ JET (SPACE)</span>
+                    </button>
+                    
+                    <button id="btn-thermal-view" class="px-4 py-3.5 bg-zinc-900/80 hover:bg-zinc-800 text-zinc-200 font-orbitron font-semibold text-xs rounded-xl border border-zinc-500/40 flex items-center space-x-2 active:scale-95 transition">
+                        <i class="fa-solid fa-eye text-cyan-400"></i>
+                        <span id="thermal-btn-text">FLIR INFRARED</span>
+                    </button>
+                </div>
+
+                <!-- Drive Controls Legend -->
+                <div class="glass-panel px-4 py-2 rounded-lg text-xs font-mono text-zinc-300 flex items-center space-x-4">
+                    <span><kbd class="px-1.5 py-0.5 bg-zinc-800 border border-zinc-500/50 rounded text-cyan-300">W/S</kbd> DRIVE</span>
+                    <span><kbd class="px-1.5 py-0.5 bg-zinc-800 border border-zinc-500/50 rounded text-cyan-300">A/D</kbd> STEER</span>
+                    <span><kbd class="px-1.5 py-0.5 bg-zinc-800 border border-zinc-500/50 rounded text-cyan-300">SPACE</kbd> HIGH POWER LN₂ STREAM</span>
+                </div>
+            </div>
+
+            <!-- Right: Track Drive Telemetry -->
+            <div class="glass-panel p-4 rounded-xl pointer-events-auto space-y-3">
+                <div class="flex justify-between items-center border-b border-zinc-500/30 pb-1">
+                    <span class="font-orbitron text-xs font-bold text-white">DUAL TREAD DRIVE TELEMETRY</span>
+                    <span id="drive-state" class="text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded">ONLINE</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 text-xs font-mono">
+                    <div class="bg-black/50 p-2 rounded border border-zinc-700/50">
+                        <div class="text-zinc-400 text-[10px]">LEFT TRACK VELOCITY</div>
+                        <div id="left-track-spd" class="text-cyan-300 font-bold text-sm">0.00 m/s</div>
+                    </div>
+                    <div class="bg-black/50 p-2 rounded border border-zinc-700/50">
+                        <div class="text-zinc-400 text-[10px]">RIGHT TRACK VELOCITY</div>
+                        <div id="right-track-spd" class="text-cyan-300 font-bold text-sm">0.00 m/s</div>
+                    </div>
+                </div>
+
+                <!-- Camera Selection Switcher -->
+                <div class="pt-1">
+                    <div class="text-[10px] font-orbitron text-zinc-400 mb-1">OPTICS FEED TARGET</div>
+                    <div class="grid grid-cols-3 gap-1.5 text-xs font-mono">
+                        <button id="cam-orbit" class="py-1 px-2 bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 rounded hover:bg-cyan-500/40 text-center transition">FREE ORBIT</button>
+                        <button id="cam-chase" class="py-1 px-2 bg-black/50 border border-zinc-700 text-zinc-400 rounded hover:bg-cyan-500/40 text-center transition">CHASE CAM</button>
+                        <button id="cam-front" class="py-1 px-2 bg-black/50 border border-zinc-700 text-zinc-400 rounded hover:bg-cyan-500/40 text-center transition">PERISCOPE EYE</button>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        /* ------------------------------------------------------------------
+           VESPER-V EXOTIC WHITE EGG-HULL ROVER & LN2 JET STREAM SIMULATION
+           ------------------------------------------------------------------ */
+
+        const state = {
+            coreTemp: 175.0,
+            maxCoreTemp: 250.0,
+            ln2Level: 95.0,
+            isVenting: false,
+            ventCoolingRate: 2.5,
+            ambientHeatRate: 0.04,
+            isThermalView: false,
+            cameraMode: 'orbit',
+            speed: 0,
+            steering: 0,
+            leftTrackSpeed: 0,
+            rightTrackSpeed: 0,
+            soundEnabled: false
+        };
+
+        const keys = { w: false, a: false, s: false, d: false, space: false };
+
+        let scene, camera, renderer, controls;
+        let roverGroup, chassisMesh, mastGroup;
+        let periscopeGroup, periscopeHead, periscopePitchJoint, periscopeEyeLens;
+        let leftTrackLinkMeshes = [], rightTrackLinkMeshes = [];
+        let roadWheels = [];
+        let ventParticleSystem, ventLight;
+        let ventEmitterPositions = [];
+        let basaltTerrain, terrainGeometry;
+
+        // Audio Context for High-Pressure Jet & Engine Sound Effects
+        let audioCtx, ventNoiseNode, ventGainNode, ventFilterNode, motorOsc, motorGain;
+
+        function initAudio() {
+            if (audioCtx) return;
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+
+                // High Pressure Cryogenic Jet Noise Stream
+                const bufferSize = audioCtx.sampleRate * 2;
+                const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const output = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    output[i] = Math.random() * 2 - 1;
+                }
+
+                ventNoiseNode = audioCtx.createBufferSource();
+                ventNoiseNode.buffer = noiseBuffer;
+                ventNoiseNode.loop = true;
+
+                ventFilterNode = audioCtx.createBiquadFilter();
+                ventFilterNode.type = 'bandpass';
+                ventFilterNode.frequency.setValueAtTime(1800, audioCtx.currentTime);
+                ventFilterNode.Q.setValueAtTime(2.5, audioCtx.currentTime);
+
+                ventGainNode = audioCtx.createGain();
+                ventGainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+
+                ventNoiseNode.connect(ventFilterNode);
+                ventFilterNode.connect(ventGainNode);
+                ventGainNode.connect(audioCtx.destination);
+                ventNoiseNode.start();
+
+                // Track Motor Hum
+                motorOsc = audioCtx.createOscillator();
+                motorOsc.type = 'sawtooth';
+                motorOsc.frequency.setValueAtTime(55, audioCtx.currentTime);
+
+                const motorFilter = audioCtx.createBiquadFilter();
+                motorFilter.type = 'lowpass';
+                motorFilter.frequency.setValueAtTime(250, audioCtx.currentTime);
+
+                motorGain = audioCtx.createGain();
+                motorGain.gain.setValueAtTime(0, audioCtx.currentTime);
+
+                motorOsc.connect(motorFilter);
+                motorFilter.connect(motorGain);
+                motorGain.connect(audioCtx.destination);
+                motorOsc.start();
+
+                state.soundEnabled = true;
+            } catch (e) {
+                console.warn('Audio initialisation suppressed or unsupported.', e);
+            }
+        }
+
+        // 1. Procedural Exotic Pearlescent Ceramic Tile PBR Texture Generator
+        function generateExoticWhitePBRTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+
+            // Exotic ceramic white base gradient
+            const grad = ctx.createLinearGradient(0, 0, 1024, 1024);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.3, '#f8fafc');
+            grad.addColorStop(0.7, '#f1f5f9');
+            grad.addColorStop(1, '#e2e8f0');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 1024, 1024);
+
+            // Hexagonal Thermal Ceramic Tile Seams
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+            ctx.lineWidth = 2;
+
+            const radius = 32;
+            const a = Math.PI / 3;
+            for (let y = -radius; y < 1024 + radius; y += radius * 1.5) {
+                let row = 0;
+                for (let x = -radius; x < 1024 + radius; x += radius * Math.sqrt(3)) {
+                    const cx = x + ((Math.floor(y / (radius * 1.5)) % 2 === 0) ? 0 : (radius * Math.sqrt(3)) / 2);
+                    ctx.beginPath();
+                    for (let i = 0; i < 6; i++) {
+                        ctx.lineTo(cx + radius * Math.cos(a * i), y + radius * Math.sin(a * i));
+                    }
+                    ctx.closePath();
+                    ctx.stroke();
+                }
+            }
+
+            // Fine titanium/carbon fiber micro grain
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.025)';
+            for (let i = 0; i < 15000; i++) {
+                ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
+            }
+
+            // Iridescent pearlescent highlight streaks
+            for (let i = 0; i < 20; i++) {
+                const x = Math.random() * 1024;
+                const y = Math.random() * 1024;
+                const rad = 40 + Math.random() * 120;
+                const radialGrad = ctx.createRadialGradient(x, y, 0, x, y, rad);
+                radialGrad.addColorStop(0, 'rgba(56, 189, 248, 0.15)'); // Subtle cyan pearl glow
+                radialGrad.addColorStop(0.5, 'rgba(232, 121, 249, 0.08)'); // Magenta pearlescence
+                radialGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = radialGrad;
+                ctx.beginPath();
+                ctx.arc(x, y, rad, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            return texture;
+        }
+
+        // 2. Basalt Terrain Ground Texture Generator
+        function generateBasaltTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#18120c';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const imgData = ctx.getImageData(0, 0, 512, 512);
+            const data = imgData.data;
+            for (let i = 0; i < data.length; i += 4) {
+                const noise = (Math.random() - 0.5) * 30;
+                data[i] = Math.min(255, Math.max(0, data[i] + noise + 12));
+                data[i+1] = Math.min(255, Math.max(0, data[i+1] + noise + 6));
+                data[i+2] = Math.min(255, Math.max(0, data[i+2] + noise + 2));
+            }
+            ctx.putImageData(imgData, 0, 0);
+
+            ctx.strokeStyle = 'rgba(217, 119, 6, 0.25)';
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i < 25; i++) {
+                ctx.beginPath();
+                let x = Math.random() * 512;
+                let y = Math.random() * 512;
+                ctx.moveTo(x, y);
+                for (let j = 0; j < 4; j++) {
+                    x += (Math.random() - 0.5) * 70;
+                    y += (Math.random() - 0.5) * 70;
+                    ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(16, 16);
+            return texture;
+        }
+
+        // 3. Soft Radial Gaussian Steam Vapor Cloud Texture Generator
+        function generateSteamParticleTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+
+            const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            grad.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
+            grad.addColorStop(0.25, 'rgba(224, 247, 250, 0.75)');
+            grad.addColorStop(0.65, 'rgba(186, 230, 253, 0.25)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 64, 64);
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function initScene() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x2a170b);
+            scene.fog = new THREE.FogExp2(0x2a170b, 0.02);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 500);
+            camera.position.set(8, 4.5, 10);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 - 0.02;
+            controls.minDistance = 3;
+            controls.maxDistance = 35;
+
+            // Ambient sky scatter
+            const ambientLight = new THREE.AmbientLight(0xffb870, 0.85);
+            scene.add(ambientLight);
+
+            // Primary Venus Directional Sun
+            const sunLight = new THREE.DirectionalLight(0xffdfb3, 2.4);
+            sunLight.position.set(25, 45, -20);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 0.5;
+            sunLight.shadow.camera.far = 120;
+            const d = 16;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            scene.add(sunLight);
+
+            // Vent Jet Glow Dynamic Point Light
+            ventLight = new THREE.PointLight(0x06b6d4, 0, 12);
+            ventLight.position.set(0, 1.2, -1.8);
+            scene.add(ventLight);
+
+            createTerrain();
+            createRover();
+            createLN2JetStreamSystem();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function createTerrain() {
+            const size = 120;
+            const segments = 96;
+            terrainGeometry = new THREE.PlaneGeometry(size, size, segments, segments);
+            terrainGeometry.rotateX(-Math.PI / 2);
+
+            const pos = terrainGeometry.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const z = pos.getZ(i);
+                let y = Math.sin(x * 0.1) * Math.cos(z * 0.1) * 0.8;
+                y += Math.sin(x * 0.25 + z * 0.15) * 0.4;
+                y += (Math.random() - 0.5) * 0.06;
+                pos.setY(i, y);
+            }
+            terrainGeometry.computeVertexNormals();
+
+            const basaltTex = generateBasaltTexture();
+            const terrainMat = new THREE.MeshStandardMaterial({
+                map: basaltTex,
+                roughness: 0.9,
+                metalness: 0.2,
+                color: 0xc27113
+            });
+
+            basaltTerrain = new THREE.Mesh(terrainGeometry, terrainMat);
+            basaltTerrain.receiveShadow = true;
+            scene.add(basaltTerrain);
+        }
+
+        function createRover() {
+            roverGroup = new THREE.Group();
+            scene.add(roverGroup);
+
+            // EXOTIC WHITE CERAMIC PBR MATERIAL WITH CLEARCOAT
+            const whiteCeramicTex = generateExoticWhitePBRTexture();
+            const whiteExoticPBRMaterial = new THREE.MeshPhysicalMaterial({
+                map: whiteCeramicTex,
+                color: new THREE.Color(0xf8fafc),
+                metalness: 0.15,
+                roughness: 0.18,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.08,
+                reflectivity: 0.9,
+                sheen: new THREE.Color(0x38bdf8),
+                bumpMap: whiteCeramicTex,
+                bumpScale: 0.015
+            });
+
+            // Dark Obsidian Anodized Titanium Material for chassis undercarriage & tracks
+            const obsidianTitaniumMaterial = new THREE.MeshStandardMaterial({
+                color: 0x111827,
+                metalness: 0.92,
+                roughness: 0.25
+            });
+
+            // Glowing Cyan Accent Material
+            const cyanGlowMaterial = new THREE.MeshStandardMaterial({
+                color: 0x06b6d4,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.8,
+                metalness: 0.5,
+                roughness: 0.2
+            });
+
+            // 1. EGG-SHAPED AERODYNAMIC CHASSIS HULL
+            const eggRadius = 1.35;
+            const hullGeo = new THREE.SphereGeometry(eggRadius, 48, 48);
+            
+            // Deform sphere geometry vertices into an organic, sleek egg shape (tapered front, wide tail)
+            const posAttr = hullGeo.attributes.position;
+            for (let i = 0; i < posAttr.count; i++) {
+                let x = posAttr.getX(i);
+                let y = posAttr.getY(i);
+                let z = posAttr.getZ(i);
+
+                // Asymmetric Z scaling for aerodynamic egg profile
+                const eggTaper = 1.0 + (z / eggRadius) * 0.22; 
+                x *= 0.92 * eggTaper;
+                y *= 0.68 * eggTaper;
+                z *= 1.45; // Elongated egg/capsule
+
+                posAttr.setXYZ(i, x, y, z);
+            }
+            hullGeo.computeVertexNormals();
+
+            chassisMesh = new THREE.Mesh(hullGeo, whiteExoticPBRMaterial);
+            chassisMesh.position.y = 1.25;
+            chassisMesh.castShadow = true;
+            chassisMesh.receiveShadow = true;
+            roverGroup.add(chassisMesh);
+
+            // Top Flush Armor Spine Canopy
+            const spineGeo = new THREE.CylinderGeometry(0.5, 0.7, 2.6, 24);
+            spineGeo.scale(0.8, 0.35, 1.0);
+            const spineMesh = new THREE.Mesh(spineGeo, whiteExoticPBRMaterial);
+            spineMesh.position.set(0, 0.72, -0.1);
+            spineMesh.castShadow = true;
+            chassisMesh.add(spineMesh);
+
+            // Glowing Aerodynamic Lateral Accent Trim Strip
+            const trimGeo = new THREE.TorusGeometry(1.2, 0.035, 16, 64, Math.PI);
+            trimGeo.rotateX(Math.PI / 2);
+            const trimMesh = new THREE.Mesh(trimGeo, cyanGlowMaterial);
+            trimMesh.position.set(0, 0.1, 0);
+            trimMesh.scale.set(0.95, 1.4, 0.7);
+            chassisMesh.add(trimMesh);
+
+            // 2. REAR EXHAUST HIGH-PRESSURE JET PLUME NOZZLE ARRAY
+            ventEmitterPositions = [];
+            const jetNozzleGroup = new THREE.Group();
+            jetNozzleGroup.position.set(0, -0.1, -1.85);
+
+            // Dual primary high-thrust ceramic vent bells + 2 secondary bypass vents
+            const nozzleConfigs = [
+                { x: -0.45, y: 0.1, z: 0, scale: 0.22, rotX: -0.15 },
+                { x: 0.45, y: 0.1, z: 0, scale: 0.22, rotX: -0.15 },
+                { x: -0.75, y: -0.1, z: 0.2, scale: 0.15, rotX: -0.2 },
+                { x: 0.75, y: -0.1, z: 0.2, scale: 0.15, rotX: -0.2 }
+            ];
+
+            const nozzleGeo = new THREE.CylinderGeometry(0.12, 0.25, 0.5, 24);
+            nozzleGeo.rotateX(Math.PI / 2);
+            const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.95, roughness: 0.2 });
+
+            nozzleConfigs.forEach(cfg => {
+                const nozzle = new THREE.Mesh(nozzleGeo, nozzleMat);
+                nozzle.position.set(cfg.x, cfg.y, cfg.z);
+                nozzle.scale.setScalar(cfg.scale / 0.2);
+                nozzle.rotation.x = cfg.rotX;
+                jetNozzleGroup.add(nozzle);
+
+                // Emitter world location offset
+                const emitterPos = new THREE.Vector3(cfg.x, cfg.y + 1.15, cfg.z - 1.85);
+                ventEmitterPositions.push(emitterPos);
+            });
+            chassisMesh.add(jetNozzleGroup);
+
+            // 3. TRACK DRIVE ASSEMBLIES
+            createTrackSide(-1.3, leftTrackLinkMeshes, obsidianTitaniumMaterial);
+            createTrackSide(1.3, rightTrackLinkMeshes, obsidianTitaniumMaterial);
+
+            function createTrackSide(xOffset, linkArray, trackMat) {
+                const trackFrameGeo = new THREE.BoxGeometry(0.35, 0.65, 3.5);
+                const trackFrame = new THREE.Mesh(trackFrameGeo, trackMat);
+                trackFrame.position.set(xOffset, 0.65, 0);
+                trackFrame.castShadow = true;
+                roverGroup.add(trackFrame);
+
+                const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.4, 20);
+                wheelGeo.rotateZ(Math.PI / 2);
+                const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.3 });
+
+                const wheelZPositions = [-1.35, -0.68, 0, 0.68, 1.35];
+                wheelZPositions.forEach(z => {
+                    const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+                    wheel.position.set(xOffset, 0.52, z);
+                    wheel.castShadow = true;
+                    roverGroup.add(wheel);
+                    roadWheels.push(wheel);
+                });
+
+                const padGeo = new THREE.BoxGeometry(0.42, 0.065, 0.12);
+                const padMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.8, roughness: 0.4 });
+                
+                const numPads = 34;
+                for (let i = 0; i < numPads; i++) {
+                    const pad = new THREE.Mesh(padGeo, padMat);
+                pad.castShadow = true;
+                roverGroup.add(pad);
+                linkArray.push({
+                    mesh: pad,
+                    progress: i / numPads,
+                    xOffset: xOffset,
+                    radius: 0.38,
+                    length: 2.7
+                });
+            }
+        }
+
+        // 4. ARTICULATED HIGH-ALTITUDE PERISCOPE EYE STALK ASSEMBLY
+        periscopeGroup = new THREE.Group();
+        periscopeGroup.position.set(0, 0.5, 0.95); // Mounted on forward-top egg crown
+
+        // Base Turret Mount Ring
+        const baseRingGeo = new THREE.CylinderGeometry(0.2, 0.25, 0.12, 24);
+        const baseRing = new THREE.Mesh(baseRingGeo, obsidianTitaniumMaterial);
+        baseRing.position.y = 0.06;
+        periscopeGroup.add(baseRing);
+
+        // Telescoping Vertical Riser Stem (Titanium + Ceramic Ring Collar)
+        const stemGeo1 = new THREE.CylinderGeometry(0.08, 0.09, 0.5, 20);
+        const stem1 = new THREE.Mesh(stemGeo1, obsidianTitaniumMaterial);
+        stem1.position.y = 0.32;
+        periscopeGroup.add(stem1);
+
+        const collarGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.06, 20);
+        const collar = new THREE.Mesh(collarGeo, whiteExoticPBRMaterial);
+        collar.position.y = 0.48;
+        periscopeGroup.add(collar);
+
+        const stemGeo2 = new THREE.CylinderGeometry(0.065, 0.075, 0.45, 20);
+        const stem2 = new THREE.Mesh(stemGeo2, obsidianTitaniumMaterial);
+        stem2.position.y = 0.7;
+        periscopeGroup.add(stem2);
+
+        // Swivel Head Group (Yaw rotation around Y axis)
+        periscopeHead = new THREE.Group();
+        periscopeHead.position.set(0, 0.9, 0);
+        periscopeGroup.add(periscopeHead);
+
+        // Articulated Pitch Servo Joint (Pitch rotation around X axis)
+        periscopePitchJoint = new THREE.Group();
+        periscopeHead.add(periscopePitchJoint);
+
+        const jointHubGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.22, 20);
+        jointHubGeo.rotateZ(Math.PI / 2);
+        const jointHub = new THREE.Mesh(jointHubGeo, obsidianTitaniumMaterial);
+        periscopePitchJoint.add(jointHub);
+
+        // Periscope Sensor Head Unit Body
+        const periHeadGeo = new THREE.CylinderGeometry(0.12, 0.14, 0.32, 24);
+        periHeadGeo.rotateX(Math.PI / 2);
+        const periHeadMesh = new THREE.Mesh(periHeadGeo, whiteExoticPBRMaterial);
+        periHeadMesh.position.set(0, 0.04, 0.1);
+        periscopePitchJoint.add(periHeadMesh);
+
+        // Protective Sun/Acid Shield Hood
+        const cowlGeo = new THREE.CylinderGeometry(0.14, 0.15, 0.18, 24, 1, false, 0, Math.PI);
+        cowlGeo.rotateX(Math.PI / 2);
+        cowlGeo.rotateZ(Math.PI);
+        const cowlMesh = new THREE.Mesh(cowlGeo, obsidianTitaniumMaterial);
+        cowlMesh.position.set(0, 0.07, 0.22);
+        periscopePitchJoint.add(cowlMesh);
+
+        // Multi-Lens Glowing Optical Eye Assembly
+        const eyeHousingGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.12, 20);
+        eyeHousingGeo.rotateX(Math.PI / 2);
+        const eyeHousing = new THREE.Mesh(eyeHousingGeo, obsidianTitaniumMaterial);
+        eyeHousing.position.set(0, 0.04, 0.24);
+        periscopePitchJoint.add(eyeHousing);
+
+        const lensMat = new THREE.MeshPhysicalMaterial({
+            color: 0x06b6d4,
+            roughness: 0.02,
+            metalness: 0.1,
+            transmission: 0.95,
+            thickness: 0.6,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.9,
+            clearcoat: 1.0
+        });
+
+        const mainEyeGeo = new THREE.SphereGeometry(0.075, 24, 24);
+        mainEyeGeo.scale(1.0, 1.0, 0.4);
+        periscopeEyeLens = new THREE.Mesh(mainEyeGeo, lensMat);
+        periscopeEyeLens.position.set(0, 0.04, 0.29);
+        periscopePitchJoint.add(periscopeEyeLens);
+
+        // Secondary Laser Rangefinder Sensor Eye
+        const auxEyeGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.08, 16);
+        auxEyeGeo.rotateX(Math.PI / 2);
+        const auxEyeMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xd97706, emissiveIntensity: 1.2 });
+        const auxEye = new THREE.Mesh(auxEyeGeo, auxEyeMat);
+        auxEye.position.set(0.08, 0.1, 0.24);
+        periscopePitchJoint.add(auxEye);
+
+        mastGroup = periscopeHead;
+        chassisMesh.add(periscopeGroup);
+    }
+
+    function createLN2JetStreamSystem() {
+        const particleCount = 2000; // Dense high-volume cryogenic steam stream
+        const geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(particleCount * 3);
+        const colors = new Float32Array(particleCount * 3);
+        const sizes = new Float32Array(particleCount);
+
+        geometry.userData = {
+            velocities: [],
+            lifetimes: [],
+            maxLifetimes: [],
+            baseSizes: []
+        };
+
+        for (let i = 0; i < particleCount; i++) {
+            positions[i * 3] = 0;
+            positions[i * 3 + 1] = -100; // Initially hidden offscreen
+            positions[i * 3 + 2] = 0;
+
+            colors[i * 3] = 1.0;
+            colors[i * 3 + 1] = 1.0;
+            colors[i * 3 + 2] = 1.0;
+
+            sizes[i] = 0.0;
+
+            geometry.userData.velocities.push(new THREE.Vector3());
+            geometry.userData.lifetimes.push(1.0);
+            geometry.userData.maxLifetimes.push(1.0);
+            geometry.userData.baseSizes.push(0.5);
+        }
+
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+        const steamTexture = generateSteamParticleTexture();
+
+        const particleMat = new THREE.PointsMaterial({
+            map: steamTexture,
+            size: 1.6,
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            vertexColors: true,
+            sizeAttenuation: true
+        });
+
+        ventParticleSystem = new THREE.Points(geometry, particleMat);
+        scene.add(ventParticleSystem);
+    }
+
+    function triggerLN2Vent() {
+            if (state.ln2Level <= 0) return;
+
+            initAudio();
+            state.isVenting = true;
+
+            // Audio synthesis supersonic jet roar
+            if (ventGainNode && ventFilterNode && audioCtx) {
+                ventGainNode.gain.linearRampToValueAtTime(0.7, audioCtx.currentTime + 0.08);
+                ventFilterNode.frequency.linearRampToValueAtTime(3200, audioCtx.currentTime + 0.1);
+            }
+
+            // Vent Dynamic Light Flare
+            if (ventLight) ventLight.intensity = 4.5;
+
+            const ventStatus = document.getElementById('vent-status');
+            if (ventStatus) {
+                ventStatus.innerText = 'HIGH-POWER LN₂ JET ACTIVE';
+                ventStatus.className = 'text-cyan-300 font-bold animate-pulse text-glow-cyan';
+            }
+        }
+
+        function stopLN2Vent() {
+            state.isVenting = false;
+
+            if (ventGainNode && audioCtx) {
+                ventGainNode.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + 0.25);
+            }
+
+            if (ventLight) ventLight.intensity = 0;
+
+            const ventStatus = document.getElementById('vent-status');
+            if (ventStatus) {
+                ventStatus.innerText = 'NOMINAL';
+                ventStatus.className = 'text-emerald-400 font-bold';
+            }
+        }
+
+        function updateParticles(delta) {
+            if (!ventParticleSystem) return;
+
+            const positions = ventParticleSystem.geometry.attributes.position.array;
+            const colors = ventParticleSystem.geometry.attributes.color.array;
+            const sizes = ventParticleSystem.geometry.attributes.size.array;
+            const userData = ventParticleSystem.geometry.userData;
+            const count = positions.length / 3;
+
+            for (let i = 0; i < count; i++) {
+                if (userData.lifetimes[i] < userData.maxLifetimes[i]) {
+                    userData.lifetimes[i] += delta;
+                    const progress = userData.lifetimes[i] / userData.maxLifetimes[i];
+                    
+                    // Smooth bell-curve alpha fade (soft birth -> intense vapor mist -> dissipation)
+                    const fade = Math.sin(progress * Math.PI);
+
+                    // Particle motion physics
+                    positions[i * 3] += userData.velocities[i].x * delta * 60;
+                    positions[i * 3 + 1] += userData.velocities[i].y * delta * 60;
+                    positions[i * 3 + 2] += userData.velocities[i].z * delta * 60;
+
+                    // Supercritical atmosphere thermal lift & drag
+                    userData.velocities[i].y += 0.005; // Upward thermal plume buoyancy
+                    userData.velocities[i].x += (Math.random() - 0.5) * 0.012;
+                    userData.velocities[i].multiplyScalar(0.96); // 92 bar atmospheric turbulence friction
+
+                    // Dramatic steam expansion (growing vapor cloud puff over time)
+                    sizes[i] = userData.baseSizes[i] * (0.8 + progress * 4.2);
+
+                    // Color shift (bright icy blue-white -> soft translucent cyan dissipation)
+                    colors[i * 3] = (0.82 + 0.18 * (1 - progress)) * fade;
+                    colors[i * 3 + 1] = (0.95 + 0.05 * (1 - progress)) * fade;
+                    colors[i * 3 + 2] = (1.0) * fade;
+                } else {
+                    // Decide whether to spawn jet exhaust steam or continuous ambient off-gassing
+                    const shouldEmitJet = state.isVenting && Math.random() < 0.88;
+                    const shouldEmitAmbient = (state.coreTemp > 150) && Math.random() < 0.18;
+
+                    if (shouldEmitJet && ventEmitterPositions.length > 0) {
+                        // High-velocity cryogenic jet stream puff from rear exhaust nozzles
+                        const emitter = ventEmitterPositions[Math.floor(Math.random() * ventEmitterPositions.length)];
+                        const worldPos = emitter.clone().applyMatrix4(chassisMesh.matrixWorld);
+
+                        positions[i * 3] = worldPos.x + (Math.random() - 0.5) * 0.12;
+                        positions[i * 3 + 1] = worldPos.y + (Math.random() - 0.5) * 0.12;
+                        positions[i * 3 + 2] = worldPos.z + (Math.random() - 0.5) * 0.12;
+
+                        // Backward directional jet stream cone vector
+                        const coneSpread = 0.28;
+                        const jetDir = new THREE.Vector3(
+                            (Math.random() - 0.5) * coneSpread,
+                            (Math.random() - 0.5) * coneSpread * 0.8,
+                            -0.45 - Math.random() * 0.6
+                        ).applyQuaternion(roverGroup.quaternion);
+
+                        userData.velocities[i].copy(jetDir);
+                        userData.lifetimes[i] = 0;
+                        userData.maxLifetimes[i] = 0.55 + Math.random() * 0.85;
+                        userData.baseSizes[i] = 0.7 + Math.random() * 0.9;
+                    } else if (shouldEmitAmbient) {
+                        // Continuous micro-steam wisp off-gassing from top ceramic thermal spine
+                        const spineOffset = new THREE.Vector3(
+                            (Math.random() - 0.5) * 0.5,
+                            0.75,
+                            (Math.random() - 0.5) * 1.6
+                        );
+                        const worldPos = spineOffset.applyMatrix4(chassisMesh.matrixWorld);
+
+                        positions[i * 3] = worldPos.x;
+                        positions[i * 3 + 1] = worldPos.y;
+                        positions[i * 3 + 2] = worldPos.z;
+
+                        const wispDir = new THREE.Vector3(
+                            (Math.random() - 0.5) * 0.04,
+                            0.035 + Math.random() * 0.04,
+                            (Math.random() - 0.5) * 0.04 - state.speed * 0.08
+                        ).applyQuaternion(roverGroup.quaternion);
+
+                        userData.velocities[i].copy(wispDir);
+                        userData.lifetimes[i] = 0;
+                        userData.maxLifetimes[i] = 0.8 + Math.random() * 1.0;
+                        userData.baseSizes[i] = 0.35 + Math.random() * 0.45;
+                    } else {
+                        // Hide inactive particle
+                        positions[i * 3 + 1] = -100;
+                        sizes[i] = 0;
+                    }
+                }
+            }
+
+            ventParticleSystem.geometry.attributes.position.needsUpdate = true;
+            ventParticleSystem.geometry.attributes.color.needsUpdate = true;
+            ventParticleSystem.geometry.attributes.size.needsUpdate = true;
+        }
+
+        function updateRoverKinematics(delta) {
+            let targetSpeed = 0;
+            let targetSteering = 0;
+
+            if (keys.w) targetSpeed += 2.2;
+            if (keys.s) targetSpeed -= 1.4;
+            if (keys.a) targetSteering += 1.4;
+            if (keys.d) targetSteering -= 1.4;
+
+            state.speed += (targetSpeed - state.speed) * delta * 3.5;
+            state.steering += (targetSteering - state.steering) * delta * 4.5;
+
+            state.leftTrackSpeed = state.speed - state.steering * 0.6;
+            state.rightTrackSpeed = state.speed + state.steering * 0.6;
+
+            if (motorOsc && audioCtx && state.soundEnabled) {
+                const totalVel = Math.abs(state.leftTrackSpeed) + Math.abs(state.rightTrackSpeed);
+                motorGain.gain.linearRampToValueAtTime(Math.min(0.22, totalVel * 0.09), audioCtx.currentTime + 0.1);
+                motorOsc.frequency.linearRampToValueAtTime(50 + totalVel * 35, audioCtx.currentTime + 0.1);
+            }
+
+            roverGroup.translateZ(state.speed * delta);
+            roverGroup.rotation.y += state.steering * delta * 0.65;
+
+            const currentPos = roverGroup.position;
+            roverGroup.position.y = getTerrainHeight(currentPos.x, currentPos.z);
+
+            roadWheels.forEach(w => {
+                w.rotation.x += state.speed * delta * 3.5;
+            });
+
+            animateTrackLinks(leftTrackLinkMeshes, state.leftTrackSpeed * delta);
+            animateTrackLinks(rightTrackLinkMeshes, state.rightTrackSpeed * delta);
+
+            // Periscope Eye Stalk Kinematics & Scanning Motion
+            if (periscopeHead) {
+                const scanTime = Date.now() * 0.0015;
+                // Autonomous sweep + turn look-ahead orientation
+                const targetYaw = Math.sin(scanTime) * 0.38 + (state.steering * 0.35);
+                periscopeHead.rotation.y += (targetYaw - periscopeHead.rotation.y) * delta * 5.0;
+
+                if (periscopePitchJoint) {
+                    const targetPitch = Math.cos(scanTime * 1.3) * 0.1 - (state.speed * 0.06);
+                    periscopePitchJoint.rotation.x += (targetPitch - periscopePitchJoint.rotation.x) * delta * 5.0;
+                }
+            }
+        }
+
+        function animateTrackLinks(linkArray, deltaMove) {
+            linkArray.forEach(item => {
+                item.progress = (item.progress + deltaMove * 0.2) % 1.0;
+                if (item.progress < 0) item.progress += 1.0;
+
+                const p = item.progress;
+                const r = item.radius;
+                const L = item.length;
+                const totalPerimeter = 2 * L + 2 * Math.PI * r;
+
+                let dist = p * totalPerimeter;
+                let x = item.xOffset;
+                let y = 0;
+                let z = 0;
+
+                if (dist < L) {
+                    z = -L / 2 + dist;
+                    y = 0.65 - r;
+                } else if (dist < L + Math.PI * r) {
+                    const angle = (dist - L) / r - Math.PI / 2;
+                    z = L / 2 + Math.cos(angle) * r;
+                    y = 0.65 + Math.sin(angle) * r;
+                } else if (dist < 2 * L + Math.PI * r) {
+                    const dTop = dist - (L + Math.PI * r);
+                    z = L / 2 - dTop;
+                    y = 0.65 + r;
+                } else {
+                    const angle = (dist - (2 * L + Math.PI * r)) / r + Math.PI / 2;
+                    z = -L / 2 + Math.cos(angle) * r;
+                    y = 0.65 + Math.sin(angle) * r;
+                }
+
+                item.mesh.position.set(x, y, z);
+            });
+        }
+
+        function getTerrainHeight(x, z) {
+            let y = Math.sin(x * 0.1) * Math.cos(z * 0.1) * 0.8;
+            y += Math.sin(x * 0.25 + z * 0.15) * 0.4;
+            return y;
+        }
+
+        function updateTelemetryAndThermal(delta) {
+            if (state.isVenting && state.ln2Level > 0) {
+                state.coreTemp = Math.max(35.0, state.coreTemp - state.ventCoolingRate * (delta * 60));
+                state.ln2Level = Math.max(0.0, state.ln2Level - 0.16 * (delta * 60));
+
+                if (state.ln2Level <= 0) stopLN2Vent();
+            } else {
+                state.coreTemp = Math.min(300.0, state.coreTemp + state.ambientHeatRate * (delta * 60));
+            }
+
+            const leftSpd = document.getElementById('left-track-spd');
+            if (leftSpd) leftSpd.innerText = `${(state.leftTrackSpeed * 1.5).toFixed(2)} m/s`;
+            
+            const rightSpd = document.getElementById('right-track-spd');
+            if (rightSpd) rightSpd.innerText = `${(state.rightTrackSpeed * 1.5).toFixed(2)} m/s`;
+
+            const alertElem = document.getElementById('thermal-alert');
+            if (alertElem) {
+                if (state.coreTemp > 210.0) {
+                    alertElem.classList.remove('hidden');
+                } else {
+                    alertElem.classList.add('hidden');
+                }
+            }
+
+            const solElem = document.getElementById('sol-timer');
+            if (solElem) {
+                const now = new Date();
+                solElem.innerText = `084.${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
+            }
+        }
+
+        function updateCamera() {
+            if (state.cameraMode === 'chase') {
+                const relativeCamOffset = new THREE.Vector3(0, 3.0, -7.0);
+                const camPos = relativeCamOffset.applyMatrix4(roverGroup.matrixWorld);
+                camera.position.lerp(camPos, 0.08);
+                controls.target.lerp(roverGroup.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0.1);
+            } else if (state.cameraMode === 'front') {
+                if (periscopeEyeLens) {
+                    const eyeWorldPos = new THREE.Vector3();
+                    periscopeEyeLens.getWorldPosition(eyeWorldPos);
+                    camera.position.lerp(eyeWorldPos, 0.15);
+
+                    const lookAhead = new THREE.Vector3(0, 0, 8);
+                    lookAhead.applyMatrix4(periscopePitchJoint.matrixWorld);
+                    controls.target.lerp(lookAhead, 0.15);
+                }
+            }
+            controls.update();
+        }
+
+        function toggleThermalView() {
+            state.isThermalView = !state.isThermalView;
+            const overlay = document.getElementById('thermal-overlay');
+            const btnText = document.getElementById('thermal-btn-text');
+
+            if (state.isThermalView) {
+                overlay.classList.remove('hidden');
+                btnText.innerText = 'STANDARD RGB';
+                renderer.toneMappingExposure = 1.9;
+                scene.fog.color.setHex(0x1e1b4b);
+            } else {
+                overlay.classList.add('hidden');
+                btnText.innerText = 'FLIR INFRARED';
+                renderer.toneMappingExposure = 1.15;
+                scene.fog.color.setHex(0x2a170b);
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function setupEventListeners() {
+            window.addEventListener('keydown', (e) => {
+                initAudio();
+                const k = e.key.toLowerCase();
+                if (k === 'w') keys.w = true;
+                if (k === 's') keys.s = true;
+                if (k === 'a') keys.a = true;
+                if (k === 'd') keys.d = true;
+                if (e.code === 'Space' && !keys.space) {
+                    keys.space = true;
+                    triggerLN2Vent();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                const k = e.key.toLowerCase();
+                if (k === 'w') keys.w = false;
+                if (k === 's') keys.s = false;
+                if (k === 'a') keys.a = false;
+                if (k === 'd') keys.d = false;
+                if (e.code === 'Space') {
+                    keys.space = false;
+                    stopLN2Vent();
+                }
+            });
+
+            const ventBtn = document.getElementById('btn-vent-ln2');
+            ventBtn.addEventListener('mousedown', triggerLN2Vent);
+            ventBtn.addEventListener('mouseup', stopLN2Vent);
+            ventBtn.addEventListener('mouseleave', stopLN2Vent);
+            ventBtn.addEventListener('touchstart', (e) => { e.preventDefault(); triggerLN2Vent(); });
+            ventBtn.addEventListener('touchend', (e) => { e.preventDefault(); stopLN2Vent(); });
+
+            document.getElementById('btn-thermal-view').addEventListener('click', toggleThermalView);
+
+            const btnOrbit = document.getElementById('cam-orbit');
+            const btnChase = document.getElementById('cam-chase');
+            const btnFront = document.getElementById('cam-front');
+
+            function setActiveCamBtn(activeBtn) {
+                [btnOrbit, btnChase, btnFront].forEach(b => {
+                    b.className = "py-1 px-2 bg-black/50 border border-zinc-700 text-zinc-400 rounded hover:bg-cyan-500/40 text-center transition";
+                });
+                activeBtn.className = "py-1 px-2 bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 rounded hover:bg-cyan-500/40 text-center transition";
+            }
+
+            btnOrbit.addEventListener('click', () => { state.cameraMode = 'orbit'; setActiveCamBtn(btnOrbit); });
+            btnChase.addEventListener('click', () => { state.cameraMode = 'chase'; setActiveCamBtn(btnChase); });
+            btnFront.addEventListener('click', () => { state.cameraMode = 'front'; setActiveCamBtn(btnFront); });
+        }
+
+        let clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = Math.min(clock.getDelta(), 0.1);
+
+            updateRoverKinematics(delta);
+            updateParticles(delta);
+            updateTelemetryAndThermal(delta);
+            updateCamera();
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function() {
+            initScene();
+            setupEventListeners();
+            animate();
+        };
+    </script>
+</body>
+</html>
